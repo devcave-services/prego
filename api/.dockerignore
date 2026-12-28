@@ -1,0 +1,9 @@
+*
+!Cargo.toml
+!Cargo.lock
+!build.rs
+!crates
+!src
+!database
+!public
+!docker-entrypoint.sh

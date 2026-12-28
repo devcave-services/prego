@@ -55,7 +55,8 @@ export { MaterialImportClient } from './MaterialImportClient'
 export { ResourceClient } from './ResourceClient'
 
 const http = new ApiClient(
-  import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api',
+  // In production it's `/api`, on the site's own domain; MCP clients are shown the full address...
+  new URL(import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api', globalThis.location?.href).href,
   // Going to another tenant in one tab doesn't take the others along: what they have open is of the first...
   { token: new LocalStorageValue('designeron:token'), tenant: new TabValue('designeron:tenant') },
 )

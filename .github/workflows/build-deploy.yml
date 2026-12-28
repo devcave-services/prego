@@ -1,0 +1,79 @@
+name: Build & Deploy
+
+# Compila as duas imagens Docker (API em Rust e front em Vue) nos runners do
+# GitHub (RAM à vontade — sem OOM como no servidor Dokploy), publica-as no GHCR e
+# depois pede ao Dokploy que faça o redeploy. O servidor Dokploy nunca compila
+# nada; limita-se a fazer pull e a servir (ver `docker-compose.production.yml`).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: build-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-push:
+    name: Build ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: api
+            context: api
+          - name: front
+            context: front
+    env:
+      # ghcr.io/devcave-services/prego-api e ghcr.io/devcave-services/prego-front
+      IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.name }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tags calculadas em shell simples — sem dependência do
+      # docker/metadata-action, que falha intermitentemente com a página 500
+      # "Unicorn!" da API do GitHub.
+      - name: Compute image tags
+        id: meta
+        run: echo "tags=${IMAGE}:latest,${IMAGE}:sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Build & push
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          # Cache de camadas persistente entre runs (rebuilds mais rápidos)
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  # Só depois das duas imagens: a API e o front mudam juntos.
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Dokploy redeploy
+        env:
+          WEBHOOK: ${{ secrets.DOKPLOY_WEBHOOK_URL }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning::DOKPLOY_WEBHOOK_URL secret not set — skipping redeploy. Configure it in repo Settings → Secrets."
+            exit 0
+          fi
+          # Os webhooks de redeploy do Dokploy aceitam um POST simples.
+          curl -fsSL -X POST "$WEBHOOK" && echo "Redeploy triggered."

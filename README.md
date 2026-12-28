@@ -200,6 +200,15 @@ Em **Materiais → Importar**, um agente do Strands lê um link, fotos e prints,
 
 A API também é um servidor MCP em `/api/mcp`: Claude Code e outros clientes MCP criam e editam móveis, materiais e plantas da empresa em que a conexão foi criada, e montam módulos prontos (`list_modules`, `build_modules`). Cada ferramenta é um handler anotado com `#[mcp::tool]`. A tela **Conectar via MCP** (`/mcp`) gera o token e dá o passo a passo. Como expor mais ações: [`api/README.md`](api/README.md#mcp).
 
+## Deploy
+
+Cada push na `main` compila duas imagens no GitHub Actions, publica-as no GHCR (`prego-api` e `prego-front`) e chama o webhook do Dokploy (secret `DOKPLOY_WEBHOOK_URL`). O compose de produção é o [`docker-compose.production.yml`](docker-compose.production.yml).
+
+- O domínio aponta para `prego-front`, porta 8080; o nginx encaminha `/api` para a API.
+- Variáveis obrigatórias: `APP_KEY`, `APP_URL` e `DATABASE_URL` (PostgreSQL). Para o assistente, `MISTRAL_API_KEY`.
+- As migrations rodam quando a API inicia. Os seeders não: a conta de demonstração tem senha pública.
+- Administrador do catálogo: no container da API, `prego-api user:admin <e-mail>`.
+
 ## Próximos passos sugeridos
 
 1. **Plano de corte no Rust** — o plano de corte (chapas e barras, com desenho, CSV e impressão) já existe no front; falta movê-lo com o orçamento para a API e evoluir para corte guilhotinado, e sentido do veio.

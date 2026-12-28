@@ -1,0 +1,122 @@
+# Compose usado no Dokploy (cópia de referência — a fonte de verdade é a UI).
+#
+# As imagens são construídas no GitHub Actions e publicadas no GHCR; aqui só se
+# faz pull. As migrações correm no arranque da API (ver `api/docker-entrypoint.sh`).
+# Os seeders NÃO: criam a conta demo@prego.test com uma senha pública.
+#
+# No Dokploy, o domínio aponta para o serviço `prego-front`, porta 8080. O nginx
+# dele encaminha /api para a API, que não precisa de domínio próprio.
+services:
+    # Os nomes têm o prefixo `prego-` porque a `dokploy-network` é partilhada: um
+    # serviço chamado só `api` colidiria com o `api` de outros projetos.
+    prego-api:
+        image: ghcr.io/devcave-services/prego-api:latest
+        pull_policy: always
+        restart: unless-stopped
+
+        # SEM ISTO O CONTENTOR NÃO VÊ A BASE DE DADOS.
+        # Declarar a rede só no fim do ficheiro não a liga a nada: o hostname da BD
+        # gerido pelo Dokploy só resolve dentro da `dokploy-network`.
+        networks:
+            - dokploy-network
+
+        environment:
+            # ---------------------------------------------------------------
+            # Runtime
+            # ---------------------------------------------------------------
+            APP_NAME: ${APP_NAME:-Prego}
+            APP_ENV: production
+            # NUNCA `true` em produção: as páginas de erro mostram o pedido inteiro.
+            APP_DEBUG: 'false'
+            SERVER_HOST: 0.0.0.0
+            SERVER_PORT: 8000
+            LOG_CHANNEL: stderr
+            LOG_LEVEL: ${LOG_LEVEL:-info}
+            TZ: ${TZ:-UTC}
+
+            # Obrigatórias. Com `:?` o deploy para logo, com o nome da variável que
+            # falta, em vez de arrancar com uma string vazia.
+            # Gerar: docker run --rm ghcr.io/devcave-services/prego-api key:generate --show
+            APP_KEY: ${APP_KEY:?defina APP_KEY}
+            # URL pública do site, ex.: https://prego.exemplo.com (sem /api). Em
+            # produção a API só responde a este host: outro recebe 400.
+            APP_URL: ${APP_URL:?defina APP_URL}
+
+            # ---------------------------------------------------------------
+            # Base de dados (PostgreSQL)
+            # postgres://user:senha@host:5432/base — o host é o nome interno do
+            # serviço de BD no Dokploy. Caracteres especiais da senha vão em
+            # percent-encoding (ex.: @ → %40).
+            # ---------------------------------------------------------------
+            DB_CONNECTION: postgres
+            DATABASE_URL: ${DATABASE_URL:?defina DATABASE_URL}
+
+            # ---------------------------------------------------------------
+            # Sessões, cache e filas: tudo na base de dados, sem Redis.
+            # ---------------------------------------------------------------
+            SESSION_DRIVER: database
+            CACHE_STORE: database
+            QUEUE_CONNECTION: database
+
+            # ---------------------------------------------------------------
+            # Storage: disco local, no volume `prego-storage` (ver abaixo).
+            # ---------------------------------------------------------------
+            FILESYSTEM_DISK: local
+
+            # ---------------------------------------------------------------
+            # Mistral AI (assistente e importação de materiais). Opcional: sem a
+            # chave, o resto do sistema funciona.
+            # ---------------------------------------------------------------
+            MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+            MISTRAL_MODEL: ${MISTRAL_MODEL:-mistral-large-latest}
+            MISTRAL_OCR_MODEL: ${MISTRAL_OCR_MODEL:-mistral-ocr-latest}
+            MISTRAL_MAX_TOKENS: ${MISTRAL_MAX_TOKENS:-32768}
+            # `-` e não `:-`: vazio é um valor válido (modelos que não raciocinam).
+            MISTRAL_REASONING_EFFORT: ${MISTRAL_REASONING_EFFORT-low}
+
+        # Só pela rede interna; não publicar portas no host.
+        expose:
+            - '8000'
+
+        # O pedido leva o host do APP_URL porque a API recusa os outros. O `$$` é
+        # para o Compose não substituir a variável: quem a lê é o contentor.
+        healthcheck:
+            test:
+                - CMD-SHELL
+                - >-
+                    host=$${APP_URL#*://};
+                    curl -fsS -o /dev/null -H "Host: $${host%%/*}" http://127.0.0.1:8000/up
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 60s
+
+        # Fotos de textura e modelos 3D enviados. Sem o volume, perdem-se a cada deploy.
+        volumes:
+            - prego-storage:/app/storage
+
+    prego-front:
+        image: ghcr.io/devcave-services/prego-front:latest
+        pull_policy: always
+        restart: unless-stopped
+        depends_on:
+            - prego-api
+        networks:
+            - dokploy-network
+        environment:
+            API_UPSTREAM: prego-api:8000
+        expose:
+            - '8080'
+        healthcheck:
+            test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/']
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 10s
+
+networks:
+    dokploy-network:
+        external: true
+
+volumes:
+    prego-storage:
