@@ -1,0 +1,9 @@
+[
+  {"key": "kitchen", "name": "Cozinha", "icon": "cooking-pot", "position": 1},
+  {"key": "wardrobe", "name": "Guarda-roupas", "icon": "shirt", "position": 2},
+  {"key": "living", "name": "Ambientes", "icon": "sofa", "position": 3},
+  {"key": "american_kitchen", "name": "Cozinha americana", "icon": "wine", "position": 4},
+  {"key": "interior", "name": "Interior", "icon": "lamp", "position": 5},
+  {"key": "exterior", "name": "Exterior", "icon": "trees", "position": 6},
+  {"key": "workshop", "name": "Oficina", "icon": "hammer", "position": 7}
+]

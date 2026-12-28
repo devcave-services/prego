@@ -1,0 +1,8 @@
+export { FurnitureDocument } from './FurnitureDocument'
+export type { ModuleParts, OverridePatch, PartsClip } from './FurnitureDocument'
+export { faceCoordinate, featureAxis, MIN_PART_SIZE_MM, oriented, quarterTurn, rotated, rotatedTogether, sizeOf, stretchableAxes, withFaceAt } from './geometry'
+export type { PartAxis, QuarterRotation } from './geometry'
+export { faceAxes, faceName, fastenerDirection, fastenerPoint, onFace, refitted } from './fixings'
+export { MiterJoin } from './MiterJoin'
+export { groupBox, GroupStretch } from './GroupStretch'
+export { blankFurniture, DEFAULT_FASTENING, jointKey, normalizeFurniture, toFurnitureInput } from './input'

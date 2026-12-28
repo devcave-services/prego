@@ -1,0 +1,20 @@
+[package]
+name = "laravel-mcp"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "mcp"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["original-uri"] }
+http = "1"
+http-body-util = "0.1"
+inventory = "0.3"
+laravel-mcp-macros = { path = "../laravel-mcp-macros" }
+laravel-rust = { version = "0.4", default-features = false }
+rmcp = { version = "3.17", default-features = false, features = ["server", "transport-streamable-http-server"] }
+schemars = "1"
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "sync"] }

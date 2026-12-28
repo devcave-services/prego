@@ -1,0 +1,165 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* The shadcn components use these short names; reka-ui sets data-state and data-orientation. */
+@custom-variant data-checked (&:where([data-state="checked"]));
+@custom-variant data-unchecked (&:where([data-state="unchecked"]));
+@custom-variant data-active (&:where([data-state="active"], [data-active="true"]));
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"]));
+@custom-variant data-vertical (&:where([data-orientation="vertical"]));
+
+@theme {
+  --font-sans: 'Google Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --color-cream: var(--cream);
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-secondary: var(--brand-secondary);
+  --color-brand-tertiary: var(--brand-tertiary);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-light: var(--brand-light);
+  --color-primary-ink: var(--primary-ink);
+  --color-selected: var(--selected);
+  --text-color-primary: var(--primary-ink);
+  --border-color-primary: var(--primary-ink);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* The brand, as in DESIGN.md. Every other colour below is one of these, or a tint or shade of one. */
+:root {
+  --brand-primary: #C9732E;
+  --brand-secondary: #C2955A;
+  --brand-tertiary:#C24039;
+  --brand-dark: #331D14;
+  --brand-light: #C2AEA5;
+}
+
+:root {
+  /* Every corner is a multiple of this one (see the `--radius-…` above). */
+  --radius: 0.5rem;
+  /* The near-white that goes on top of the brand colours. */
+  --cream: #fffaf5;
+  --background: var(--brand-light);
+  --foreground: var(--brand-dark);
+  --card: color-mix(in oklab, var(--cream) 60%, white);
+  --card-foreground: var(--brand-dark);
+  --popover: var(--card);
+  --popover-foreground: var(--brand-dark);
+  /* The primary colour under small text: a shade deeper, so that the text on it can be read. */
+  --primary: color-mix(in srgb, var(--brand-primary) 84%, black);
+  --primary-foreground: var(--cream);
+  /* The primary colour as text, icon or outline: it has to stand out from the surface on its own. */
+  --primary-ink: color-mix(in srgb, var(--brand-primary) 75%, black);
+  /* What is picked in a list, a grid or a set of options. */
+  --selected: color-mix(in oklab, var(--brand-primary) 13%, var(--card));
+  /* The piece a drawing is about, in the colour of the 3D selection (`SELECTED` in three/theme.ts). */
+  --shape-piece: var(--brand-primary);
+  --secondary: color-mix(in oklab, var(--brand-secondary) 26%, var(--card));
+  --secondary-foreground: color-mix(in oklab, var(--brand-secondary) 22%, var(--brand-dark));
+  --muted: color-mix(in oklab, var(--brand-light) 22%, var(--card));
+  --muted-foreground: color-mix(in oklab, var(--brand-light) 22%, var(--brand-dark));
+  --accent: color-mix(in oklab, var(--brand-primary) 15%, var(--card));
+  --accent-foreground: var(--brand-dark);
+  --destructive: color-mix(in oklab, var(--brand-tertiary) 88%, var(--brand-dark));
+  --border: color-mix(in oklab, var(--brand-dark) 15%, transparent);
+  --input: color-mix(in oklab, var(--brand-dark) 26%, transparent);
+  --ring: var(--brand-primary);
+  --chart-1: var(--brand-primary);
+  --chart-2: var(--brand-secondary);
+  --chart-3: var(--brand-tertiary);
+  --chart-4: color-mix(in oklab, var(--brand-primary) 50%, var(--brand-dark));
+  --chart-5: color-mix(in oklab, var(--brand-secondary) 50%, var(--cream));
+  /* The menu is dark in both themes, with the primary colour marking where you are. */
+  --sidebar: var(--brand-dark);
+  --sidebar-foreground: color-mix(in oklab, var(--cream) 88%, var(--brand-dark));
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--cream);
+  --sidebar-accent: color-mix(in oklab, var(--brand-light) 14%, var(--sidebar));
+  --sidebar-accent-foreground: var(--cream);
+  --sidebar-border: color-mix(in oklab, var(--brand-light) 16%, transparent);
+  --sidebar-ring: var(--brand-light);
+}
+
+.dark {
+  --background: var(--brand-dark);
+  --foreground: color-mix(in oklab, var(--cream) 94%, var(--brand-dark));
+  --card: color-mix(in oklab, var(--brand-light) 10%, var(--brand-dark));
+  --card-foreground: var(--foreground);
+  --popover: color-mix(in oklab, var(--brand-light) 14%, var(--brand-dark));
+  --popover-foreground: var(--foreground);
+  --primary-ink: color-mix(in oklab, var(--brand-primary) 62%, var(--cream));
+  --selected: color-mix(in oklab, var(--brand-primary) 27%, var(--card));
+  --shape-piece: color-mix(in oklab, var(--brand-primary) 85%, var(--cream));
+  --secondary: color-mix(in oklab, var(--brand-secondary) 30%, var(--card));
+  --secondary-foreground: color-mix(in oklab, var(--brand-secondary) 40%, var(--cream));
+  --muted: color-mix(in oklab, var(--brand-light) 19%, var(--brand-dark));
+  --muted-foreground: color-mix(in oklab, var(--brand-light) 85%, white);
+  --accent: color-mix(in oklab, var(--brand-primary) 38%, var(--popover));
+  --accent-foreground: var(--cream);
+  --destructive: color-mix(in oklab, var(--brand-tertiary) 50%, white);
+  --border: color-mix(in oklab, var(--brand-light) 17%, transparent);
+  --input: color-mix(in oklab, var(--brand-light) 26%, transparent);
+  --ring: var(--primary-ink);
+  --sidebar: color-mix(in oklab, var(--brand-dark) 72%, black);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 25%, transparent) transparent;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  ::selection {
+    background: var(--primary);
+    color: var(--cream);
+  }
+}
+
+/* Sonner brings its own font... */
+[data-sonner-toaster][data-sonner-toaster] {
+  font-family: inherit;
+}
