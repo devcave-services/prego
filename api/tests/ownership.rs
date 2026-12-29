@@ -339,7 +339,7 @@ async fn each_user_has_their_own_settings(app: Application) -> laravel::Result<(
         .acting_as(&other.user)
         .await
         .assert_ok()
-        .assert_json(json!({ "tenant_id": other.tenant.id, "currency": "BRL", "oversize_policy": "alert" }));
+        .assert_json(json!({ "tenant_id": other.tenant.id, "currency": "EUR", "oversize_policy": "alert" }));
     app.get("/api/settings")
         .acting_as(&member.user)
         .await

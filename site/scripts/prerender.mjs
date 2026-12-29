@@ -1,7 +1,7 @@
 // Writes every page in every language as an HTML file, so search engines and link previews read it without running
-// anything, and the sitemap that lists them.
+// anything, the sitemap that lists them, and the llms.txt files that sum them up for language models.
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { addresses, alternates, render } from '../dist-ssr/entry-server.js'
+import { addresses, alternates, llms, render } from '../dist-ssr/entry-server.js'
 
 const dist = new URL('../dist/', import.meta.url)
 const template = await readFile(new URL('index.html', dist), 'utf8')
@@ -31,5 +31,8 @@ await writeFile(new URL('sitemap.xml', dist), `<?xml version="1.0" encoding="UTF
 ${urls.join('\n')}
 </urlset>
 `)
+for (const { path, text } of await llms())
+  await writeFile(new URL(`.${path}`, dist), text)
+
 await rm(new URL('../dist-ssr', import.meta.url), { recursive: true })
 console.log(`prerendered ${addresses.length} pages`)

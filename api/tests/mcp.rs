@@ -198,7 +198,7 @@ async fn clients_of_the_stateless_protocol_are_served(app: Application) -> larav
         .header("accept", "application/json, text/event-stream")
         .await
         .assert_ok()
-        .assert_json(json!({ "result": { "isError": false, "structuredContent": { "currency": "BRL" } } }));
+        .assert_json(json!({ "result": { "isError": false, "structuredContent": { "currency": "EUR" } } }));
 
     Ok(())
 }

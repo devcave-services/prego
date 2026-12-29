@@ -3,6 +3,8 @@ server {
     server_name _;
     server_tokens off;
     root /usr/share/nginx/html;
+    # O llms.txt tem acentos, e sem isto o navegador adivinha a codificação.
+    charset utf-8;
 
     gzip on;
     gzip_vary on;

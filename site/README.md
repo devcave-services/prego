@@ -21,7 +21,8 @@ npm run preview
 | `src/scene/{HammerScene,Sideboard,RoomScene}.ts` | O martelo, o aparador e a sala |
 | `src/scene/showcase.json` | O aparador, calculado pelo motor da aplicação |
 | `public/shots/` | Fotos da aplicação (1600 × 1000), com os dados de exemplo |
-| `scripts/prerender.mjs` | Escreve um HTML por página e idioma, e o sitemap |
+| `src/llms.ts` | O `llms.txt` |
+| `scripts/prerender.mjs` | Escreve um HTML por página e idioma, o sitemap e o `llms.txt` |
 
 ## Páginas e idiomas
 
@@ -34,6 +35,10 @@ npm run preview
 
 Cada endereço é um HTML próprio, com título, descrição e `hreflang` para a outra versão. A
 aplicação continua só em português do Brasil, e as perguntas frequentes avisam isso.
+
+**llms.txt.** `/llms.txt` e `/en/llms.txt` resumem o site para modelos de linguagem. Não se editam: cada
+`npm run build` os escreve de novo com os textos, as páginas e os preços do site. Em `npm run dev` não
+existem.
 
 **Contato.** O formulário manda para `POST /api/contact-messages` da API, que envia por e-mail a
 `CONTACT_ADDRESS`. Sem esse endereço, ou com `MAIL_MAILER=log`, a API responde `503` e a página diz

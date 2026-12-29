@@ -33,29 +33,29 @@ pub async fn workshop(tenant: &Tenant) -> laravel::Result<Workshop> {
             unit: MaterialUnit::Meter,
             width_mm: 22.0,
             thickness_mm: EDGE_TAPE_MM,
-            unit_price: price("0.90")?,
+            unit_price: price("0.35")?,
             stock_quantity: 100.0,
             color: "#f8fafc",
         })
         .await?;
-        let mut white = mdf_sheet(tenant, "MDF Branco 15mm", 15.0, "289.90", 6.0, "#f2f0eb").await?;
+        let mut white = mdf_sheet(tenant, "MDF Branco 15mm", 15.0, "42.90", 6.0, "#f2f0eb").await?;
         update!(white {
             edge_band_mm: EDGE_TAPE_MM,
             edge_band_material_id: edge.id,
         })
         .await?;
-        let mut freijo = mdf_sheet(tenant, "MDF Freijó 18mm", 18.0, "459.90", 3.0, "#b08457").await?;
+        let mut freijo = mdf_sheet(tenant, "MDF Freijó 18mm", 18.0, "74.90", 3.0, "#b08457").await?;
         update!(freijo {
             texture: preset(TexturePreset::Teak)
         })
         .await?;
-        let back = mdf_sheet(tenant, "MDF Branco 6mm (fundo)", 6.0, "119.90", 4.0, "#e7e5df").await?;
+        let back = mdf_sheet(tenant, "MDF Branco 6mm (fundo)", 6.0, "19.90", 4.0, "#e7e5df").await?;
         let hinge = hardware(
             tenant,
             "Dobradiça caneco 35mm",
             HardwareKind::Hinge,
             MaterialUnit::Unit,
-            "6.90",
+            "1.90",
             40.0,
             "#9ca3af",
         )
@@ -65,7 +65,7 @@ pub async fn workshop(tenant: &Tenant) -> laravel::Result<Workshop> {
             "Puxador alumínio 128mm",
             HardwareKind::Handle,
             MaterialUnit::Unit,
-            "12.50",
+            "3.90",
             20.0,
             "#4b5563",
         )
@@ -75,7 +75,7 @@ pub async fn workshop(tenant: &Tenant) -> laravel::Result<Workshop> {
             "Corrediça telescópica 450mm (par)",
             HardwareKind::Slide,
             MaterialUnit::Piece,
-            "32.00",
+            "9.90",
             8.0,
             "#6b7280",
         )
@@ -94,7 +94,7 @@ pub async fn workshop(tenant: &Tenant) -> laravel::Result<Workshop> {
             length_mm: 3000.0,
             width_mm: 300.0,
             thickness_mm: 30.0,
-            unit_price: price("89.90")?,
+            unit_price: price("12.90")?,
             stock_quantity: 10.0,
             color: "#e3c08d",
             texture: preset(TexturePreset::LightOak),
@@ -110,7 +110,7 @@ pub async fn workshop(tenant: &Tenant) -> laravel::Result<Workshop> {
             length_mm: 6000.0,
             width_mm: 30.0,
             thickness_mm: 1.2,
-            unit_price: price("89.90")?,
+            unit_price: price("17.90")?,
             stock_quantity: 6.0,
             color: "#52525b",
         })
@@ -126,7 +126,7 @@ pub async fn workshop(tenant: &Tenant) -> laravel::Result<Workshop> {
             width_mm: 40.0,
             section_height_mm: 20.0,
             thickness_mm: 1.2,
-            unit_price: price("94.90")?,
+            unit_price: price("18.90")?,
             stock_quantity: 4.0,
             color: "#52525b",
         })
@@ -141,7 +141,7 @@ pub async fn workshop(tenant: &Tenant) -> laravel::Result<Workshop> {
             length_mm: 6000.0,
             width_mm: 25.4,
             thickness_mm: 3.17,
-            unit_price: price("79.90")?,
+            unit_price: price("19.90")?,
             stock_quantity: 4.0,
             color: "#3f3f46",
         })
@@ -155,7 +155,7 @@ pub async fn workshop(tenant: &Tenant) -> laravel::Result<Workshop> {
             length_mm: 2000.0,
             width_mm: 1000.0,
             thickness_mm: 8.0,
-            unit_price: price("520.00")?,
+            unit_price: price("96.00")?,
             stock_quantity: 2.0,
             color: "#cfe8ef",
         })

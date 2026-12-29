@@ -132,7 +132,7 @@ async fn the_assistant_builds_the_draft_with_tools_and_streams_it(app: Applicati
     );
     let prompt = serde_json::to_string(&requests[0].system_prompt).unwrap_or_default();
     assert!(prompt.contains("Sem peças"), "the editor's issues reach the model");
-    assert!(prompt.contains("estão em BRL"), "the model knows the prices' currency");
+    assert!(prompt.contains("estão em EUR"), "the model knows the prices' currency");
 
     app.get(format!("/api/furniture/{}/assistant", furniture.id))
         .acting_as(&member.user)

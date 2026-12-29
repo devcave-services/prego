@@ -1,7 +1,7 @@
 import { totals } from './figures'
 
 const number = new Intl.NumberFormat('pt-PT')
-const money = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'BRL' })
+const money = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' })
 
 /** Every text of the site. The other language has this same shape. */
 const copy = {
@@ -11,6 +11,8 @@ const copy = {
     plans: { title: 'Planos do Martello', description: 'Planos do Martello para quem projeta sozinho, para oficinas com equipa e para quem tem várias empresas.' },
     contact: { title: 'Contacto: fale com o Martello', description: 'Dúvidas sobre o Martello, os planos ou um problema na utilização? Escreva-nos.' },
   },
+  /** The words of llms.txt that aren't on the pages (see src/llms.ts). */
+  llms: { pages: 'Páginas', features: 'Funcionalidades', plans: 'Planos', questions: 'Perguntas frequentes', other: 'Outros idiomas', app: 'Aplicação' },
   nav: { features: 'Funcionalidades', plans: 'Planos', contact: 'Contacto', login: 'Entrar', register: 'Criar conta', menu: 'Menu', language: 'Idioma', main: 'Principal' },
   footer: ['Do italiano', ': martelo.'],
   hero: {
@@ -48,7 +50,7 @@ const copy = {
       text: 'As mesmas peças, encaixadas nas placas e nas barras, a contar com a largura do disco e o acerto das bordas. Sai em CSV ou impresso, com a lista de compras e o custo.',
       figures: [
         { value: `${totals.sheets} placas e ${totals.bars} barra`, label: 'para comprar' },
-        { value: money.format(totals.cost), label: 'em placas e barras, com preços de exemplo em reais' },
+        { value: money.format(totals.cost), label: 'em placas e barras, com preços de exemplo' },
       ],
     },
     place: {

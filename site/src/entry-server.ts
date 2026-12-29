@@ -2,6 +2,7 @@ import type { Locale, PageName, Site } from './site'
 import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import App from './App.vue'
+import { llmsPath, llmsText } from './llms'
 import { paths, siteAt } from './site'
 
 const SITE = '__SITE_URL__'
@@ -14,6 +15,11 @@ export function alternates(page: PageName): Array<{ language: string, url: strin
     ...(Object.keys(paths) as Locale[]).map(language => ({ language, url: SITE + paths[language][page] })),
     { language: 'x-default', url: SITE + paths['pt-PT'][page] },
   ]
+}
+
+/** An llms.txt for each language, and where it goes. */
+export function llms(): Promise<Array<{ path: string, text: string }>> {
+  return Promise.all((Object.keys(paths) as Locale[]).map(async locale => ({ path: llmsPath(locale), text: await llmsText(locale, SITE) })))
 }
 
 export async function render(path: string): Promise<{ html: string, head: string, lang: string, page: PageName }> {

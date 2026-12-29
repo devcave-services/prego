@@ -7,7 +7,7 @@ describe('currencies', () => {
     const options = currencyOptions()
     const codes = options.map(o => o.code)
 
-    expect(codes.slice(0, 3)).toEqual(['BRL', 'USD', 'EUR'])
+    expect(codes.slice(0, 3)).toEqual(['EUR', 'BRL', 'USD'])
     expect(codes.length).toBeGreaterThan(100)
     expect(new Set(codes).size).toBe(codes.length)
     expect(codes).toEqual(expect.arrayContaining(['ARS', 'JPY', 'ZAR']))

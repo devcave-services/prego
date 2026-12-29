@@ -7,7 +7,7 @@ async fn settings_start_with_defaults(app: Application) -> laravel::Result<()> {
     let member = support::member().await?;
 
     app.get("/api/settings").acting_as(&member.user).await.assert_ok().assert_json(
-        json!({ "currency": "BRL", "oversize_policy": "alert", "waste_percentage": 10.0, "saw_kerf_mm": 3.0, "door_gap_mm": 3.0, "edge_gap_mm": 1.5, "light_load_kg_m2": 20.0, "medium_load_kg_m2": 50.0, "heavy_load_kg_m2": 120.0, "hidden_modules": [] }),
+        json!({ "currency": "EUR", "oversize_policy": "alert", "waste_percentage": 10.0, "saw_kerf_mm": 3.0, "door_gap_mm": 3.0, "edge_gap_mm": 1.5, "light_load_kg_m2": 20.0, "medium_load_kg_m2": 50.0, "heavy_load_kg_m2": 120.0, "hidden_modules": [] }),
     );
 
     Ok(())
@@ -19,7 +19,7 @@ async fn settings_can_be_updated(app: Application) -> laravel::Result<()> {
 
     app.put("/api/settings")
         .acting_as(&member.user)
-        .json(json!({ "currency": "BRL", "oversize_policy": "add_piece", "waste_percentage": 15, "saw_kerf_mm": 4, "door_gap_mm": 3, "edge_gap_mm": 1.5, "light_load_kg_m2": 20, "medium_load_kg_m2": 50, "heavy_load_kg_m2": 120 }))
+        .json(json!({ "currency": "EUR", "oversize_policy": "add_piece", "waste_percentage": 15, "saw_kerf_mm": 4, "door_gap_mm": 3, "edge_gap_mm": 1.5, "light_load_kg_m2": 20, "medium_load_kg_m2": 50, "heavy_load_kg_m2": 120 }))
         .await
         .assert_ok()
         .assert_json(json!({ "oversize_policy": "add_piece", "waste_percentage": 15.0 }));
@@ -38,7 +38,7 @@ async fn the_oversize_policy_must_be_known(app: Application) -> laravel::Result<
 
     app.put("/api/settings")
         .acting_as(&member.user)
-        .json(json!({ "currency": "BRL", "oversize_policy": "ignore", "waste_percentage": 10, "saw_kerf_mm": 3, "door_gap_mm": 3, "edge_gap_mm": 1.5, "light_load_kg_m2": 20, "medium_load_kg_m2": 50, "heavy_load_kg_m2": 120 }))
+        .json(json!({ "currency": "EUR", "oversize_policy": "ignore", "waste_percentage": 10, "saw_kerf_mm": 3, "door_gap_mm": 3, "edge_gap_mm": 1.5, "light_load_kg_m2": 20, "medium_load_kg_m2": 50, "heavy_load_kg_m2": 120 }))
         .await
         .assert_unprocessable()
         .assert_invalid(&["oversize_policy"]);
@@ -51,7 +51,7 @@ async fn door_gaps_are_part_of_the_settings(app: Application) -> laravel::Result
     let member = support::member().await?;
     let settings = |door_gap: f64| {
         json!({
-            "currency": "BRL", "oversize_policy": "alert", "waste_percentage": 10, "saw_kerf_mm": 3,
+            "currency": "EUR", "oversize_policy": "alert", "waste_percentage": 10, "saw_kerf_mm": 3,
             "door_gap_mm": door_gap, "edge_gap_mm": 2,
             "light_load_kg_m2": 20, "medium_load_kg_m2": 50, "heavy_load_kg_m2": 120,
         })
@@ -79,7 +79,7 @@ async fn ready_made_modules_can_be_hidden(app: Application) -> laravel::Result<(
     let member = support::member().await?;
     let settings = |hidden: serde_json::Value| {
         json!({
-            "currency": "BRL", "oversize_policy": "alert", "waste_percentage": 10, "saw_kerf_mm": 3,
+            "currency": "EUR", "oversize_policy": "alert", "waste_percentage": 10, "saw_kerf_mm": 3,
             "door_gap_mm": 3, "edge_gap_mm": 1.5, "hidden_modules": hidden,
             "light_load_kg_m2": 20, "medium_load_kg_m2": 50, "heavy_load_kg_m2": 120,
         })

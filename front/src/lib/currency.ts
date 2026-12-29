@@ -5,8 +5,8 @@ export interface CurrencyOption {
   symbol: string
 }
 
-/** Shown first in the picker: Brazil, its neighbours and the usual reference currencies. */
-export const COMMON_CURRENCIES = ['BRL', 'USD', 'EUR', 'ARS', 'UYU', 'PYG', 'CLP', 'BOB', 'PEN', 'COP', 'MXN', 'GBP', 'CAD', 'CHF', 'JPY', 'CNY']
+/** Shown first in the picker: the default, Brazil, its neighbours and the usual reference currencies. */
+export const COMMON_CURRENCIES = ['EUR', 'BRL', 'USD', 'ARS', 'UYU', 'PYG', 'CLP', 'BOB', 'PEN', 'COP', 'MXN', 'GBP', 'CAD', 'CHF', 'JPY', 'CNY']
 
 const names = new Intl.DisplayNames(['pt-BR'], { type: 'currency' })
 

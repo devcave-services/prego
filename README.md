@@ -92,7 +92,7 @@ Os convites e a troca de senha saem pelo [Resend](https://resend.com). Sem confi
 
 ## Conceitos do domínio
 
-- **Unidades**: tudo em **milímetros**; preços em BRL (decimal exato na API).
+- **Unidades**: tudo em **milímetros**; preços na moeda da empresa, euro por padrão (decimal exato na API).
 - **Material**: tipo (`sheet` chapa, `lumber` madeira maciça, `tube` tubo/metalon, `profile` perfil, `hardware` ferragem, `finish` acabamento, `other`), **família** (`mdf`, `mdp`, `plywood`, `osb`, `solid_wood`, `steel`, `stainless_steel`, `aluminum`, `glass`, `other`; define densidade e resistência) nos que viram peça, **tipo de ferragem** (`hardware_kind`: parafuso, dobradiça, corrediça…) nas ferragens, unidade de venda, **tamanho de uma peça de estoque** (ex.: chapa 2750×1830×15; barra de 6000 mm), preço unitário, quantidade em estoque e uma cor para a renderização. Tubos e perfis têm **seção** (`square`, `rectangular`, `round`, `angle`, `flat`, `channel`), largura (`width_mm`), segunda medida (`section_height_mm`) e espessura da parede (`thickness_mm`).
 - **Móvel**: conjunto de **peças** (caixas retangulares com largura/altura/profundidade nos eixos X/Y/Z, posicionadas pelo canto mínimo; a frente do móvel aponta para +Z) + **acessórios** (ferragens/acabamentos sem geometria, com quantidade).
 - **Função da peça** (`role`): `structure` (laterais, base, tampo), `shelf` (prateleira fixa), `adjustable_shelf` (sobre pinos), `back` (fundo), `door` (porta), `drawer_front` (frente de gaveta), `drawer` (caixa da gaveta). Define a fixação usada.

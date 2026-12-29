@@ -26,7 +26,7 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
 }>(), {
   title: 'Escolher material',
-  currency: 'BRL',
+  currency: 'EUR',
 })
 
 const model = defineModel<number | null>({ required: true })

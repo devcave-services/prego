@@ -6,4 +6,5 @@
 !src
 !database
 !public
+!resources
 !docker-entrypoint.sh

@@ -2,7 +2,7 @@ import type { Copy } from './pt-PT'
 import { totals } from './figures'
 
 const number = new Intl.NumberFormat('en')
-const money = new Intl.NumberFormat('en', { style: 'currency', currency: 'BRL' })
+const money = new Intl.NumberFormat('en', { style: 'currency', currency: 'EUR' })
 
 const copy: Copy = {
   meta: {
@@ -11,6 +11,8 @@ const copy: Copy = {
     plans: { title: 'Martello plans', description: 'Martello plans for people who design alone, for workshops with a team and for several companies.' },
     contact: { title: 'Contact Martello', description: 'A question about Martello or its plans, or a problem using it? Write to us.' },
   },
+  /** The words of llms.txt that aren't on the pages (see src/llms.ts). */
+  llms: { pages: 'Pages', features: 'Features', plans: 'Plans', questions: 'Common questions', other: 'Other languages', app: 'Application' },
   nav: { features: 'Features', plans: 'Plans', contact: 'Contact', login: 'Log in', register: 'Sign up', menu: 'Menu', language: 'Language', main: 'Main' },
   footer: ['From the Italian', ': hammer.'],
   hero: {
@@ -48,7 +50,7 @@ const copy: Copy = {
       text: 'The same parts, laid out on boards and bars, allowing for the saw blade and the edge trim. Export it as CSV or print it, with the shopping list and the cost.',
       figures: [
         { value: `${totals.sheets} boards and ${totals.bars} bar`, label: 'to buy' },
-        { value: money.format(totals.cost), label: 'in boards and bars, at sample prices in Brazilian reais' },
+        { value: money.format(totals.cost), label: 'in boards and bars, at sample prices' },
       ],
     },
     place: {

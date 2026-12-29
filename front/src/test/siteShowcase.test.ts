@@ -13,6 +13,10 @@ import { analysisSeed, settingsSeed } from './fixtures/settings'
  * the application works out, kept in a file the site reads: after changing
  * either, write it again with `npx vitest run siteShowcase -u`.
  */
+/** Sample prices in euros, for one board or bar. */
+const PRICES: Record<number, string> = { [MDF_FREIJO_18]: '74.90', [MDF_WHITE_15]: '42.90', [MDF_BACK_6]: '19.90', [TUBE_30]: '17.90' }
+const priced = materialsSeed.map(m => ({ ...m, unit_price: PRICES[m.id] ?? m.unit_price }))
+
 type Range = [number, number]
 
 function part(uid: string, name: string, material_id: number, x: Range, y: Range, z: Range, more: Partial<FurniturePart> = {}): FurniturePart {
@@ -84,9 +88,9 @@ const sideboard: FurnitureInput = {
   ],
 }
 
-const materials = new Map<number, Material>(materialsSeed.map(m => [m.id, m]))
+const materials = new Map<number, Material>(priced.map(m => [m.id, m]))
 const analysis = analyzeFurniture(sideboard, materials, analysisSeed)
-const estimate = estimateFurniture(sideboard, materialsSeed, settingsSeed)
+const estimate = estimateFurniture(sideboard, priced, settingsSeed)
 
 const KINDS: Record<number, string> = { [WOOD]: 'wood', [MDF_WHITE_15]: 'white', [MDF_BACK_6]: 'back', [TUBE_30]: 'steel' }
 const round = (value: number) => Math.round(value * 10) / 10
