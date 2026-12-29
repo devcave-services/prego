@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v7
 
       # A versão do `api/Dockerfile`: um clippy mais novo não pode travar o deploy.
-      - uses: dtolnay/rust-toolchain@1.100
+      - uses: dtolnay/rust-toolchain@1.120
         with:
           components: rustfmt, clippy
 
