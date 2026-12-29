@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import type { MenuHandle } from '@/modules/furniture/designer/Designer'
+import type { MenuHandle } from '@/composables/EditorView'
 import { computed } from 'vue'
 import RenderDialog from '@/components/RenderDialog.vue'
 import ModelDialog from '@/components/models/ModelDialog.vue'
 import SceneObjectMenu from '@/components/models/SceneObjectMenu.vue'
 import ModuleDialog from '@/components/catalog/ModuleDialog.vue'
+import ProductionDialog from '@/components/production/ProductionDialog.vue'
+import { BillOfMaterials } from '@/domain/production'
 import { useDesigner } from '@/modules/furniture/designer/Designer'
-import { partClipboard } from '@/modules/furniture/designer/partClipboard'
-import { useMaterialsStore, useSettingsStore } from '@/stores'
+import { useMaterialsStore } from '@/stores'
 import { furnitureContent } from '@/three/render/content'
-import FurnitureProduction from './FurnitureProduction.vue'
 import JointDialog from './JointDialog.vue'
 import PartContextMenu from './PartContextMenu.vue'
 import PieceDialog from './PieceDialog.vue'
@@ -19,15 +19,16 @@ import PiecesManagerDialog from './PiecesManagerDialog.vue'
 const designer = useDesigner()
 const { draft, doc, view, selection, analysis, parts, models, catalog, editedJointKey } = designer
 const { part, object } = selection
-const { uids: selectedUids } = selection.parts
-const { report, estimate, names } = analysis
+const { report, estimate, names, bounds } = analysis
 const { moduleOpen, moduleDetails, moduleUids, pieceOpen, pieceDraft, editedPiece, managerOpen, saving } = catalog
 const materials = useMaterialsStore()
-const settings = useSettingsStore()
 
 const productionOpen = view.dialogState('production')
 const renderOpen = view.dialogState('render')
 const modelsOpen = view.dialogState('models')
+
+/** What to buy and to cut, as the draft is now; only worked out while its dialog is open. */
+const bom = computed(() => new BillOfMaterials({ furniture: draft.value, materials: materials.items, estimate: estimate.value, fasteners: report.value.fasteners }))
 
 const joint = computed(() => report.value.joints.find(j => j.key === editedJointKey.value))
 const jointOpen = computed({
@@ -40,28 +41,8 @@ const jointOpen = computed({
 </script>
 
 <template>
-  <PartContextMenu
-    :ref="menu => { designer.partMenu.value = menu as MenuHandle | null }"
-    :title="part?.name ?? (selectedUids.length ? `${selectedUids.length} peças` : draft.name || 'Móvel')"
-    :count="selectedUids.length"
-    :total="draft.parts.length"
-    :copied="partClipboard.count.value"
-    @copy="parts.copy()"
-    @cut="parts.cut()"
-    @paste="parts.paste()"
-    @select-all="selection.selectAll()"
-    @frame="view.frame()"
-    @production="view.open('production')"
-    @render="view.open('render')"
-    @duplicate="parts.duplicate()"
-    @turn="axis => parts.turn(axis)"
-    @miter="parts.joinMitred()"
-    @select-alike="selection.selectAlike()"
-    @save-template="catalog.pieceFromSelected()"
-    @save-module="catalog.askModule(selectedUids.length ? selectedUids : null)"
-    @remove="parts.remove()"
-  />
-  <SceneObjectMenu :ref="menu => { designer.objectMenu.value = menu as MenuHandle | null }" :title="object?.name ?? 'Modelo 3D'" @duplicate="models.duplicate()" @turn="models.turn()" @rest="on => models.rest(on)" @remove="models.remove()" />
+  <PartContextMenu :ref="menu => { designer.partMenu.value = menu as MenuHandle | null }" />
+  <SceneObjectMenu :ref="menu => { designer.objectMenu.value = menu as MenuHandle | null }" :title="object?.name ?? 'Modelo 3D'" :actions="models" />
 
   <ModuleDialog
     v-model:open="moduleOpen"
@@ -98,13 +79,12 @@ const jointOpen = computed({
     @reset="doc.clearOverride(joint!.key!)"
   />
   <RenderDialog v-model:open="renderOpen" :name="draft.name" :build="() => furnitureContent(draft, materials.byId)" />
-  <FurnitureProduction
+  <ProductionDialog
+    v-if="productionOpen"
     v-model:open="productionOpen"
-    :furniture="draft"
-    :estimate="estimate"
-    :analysis="report"
-    :materials="materials.items"
-    :currency="settings.settings.currency"
+    :bom="bom"
+    :name="draft.name"
+    :size="bounds"
     @select-part="uid => selection.inspect(uid)"
     @apply-hardware="updates => parts.applyHardware(updates)"
   />

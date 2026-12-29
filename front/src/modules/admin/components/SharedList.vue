@@ -1,9 +1,9 @@
 <script setup lang="ts" generic="T extends { id: number }">
-import { Copy, Pencil, Plus, Search, Trash2 } from '@lucide/vue'
+import { Copy, Pencil, Plus, Trash2 } from '@lucide/vue'
 import { computed, ref, shallowRef } from 'vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import SearchField from '@/components/SearchField.vue'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { matches } from '@/lib/text'
 
 /** The shared records of one kind, with what an administrator does to each. The drawing of one goes in the `icon` slot. */
@@ -38,10 +38,7 @@ function askRemoval(record: T) {
 <template>
   <div class="grid gap-3">
     <div class="flex flex-wrap items-center gap-2">
-      <div class="relative min-w-52 flex-1">
-        <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-        <Input v-model="query" placeholder="Buscar…" aria-label="Buscar" class="pl-8" data-testid="shared-search" />
-      </div>
+      <SearchField v-model="query" class="min-w-52 flex-1" placeholder="Buscar…" aria-label="Buscar" data-testid="shared-search" />
       <Button data-testid="shared-add" @click="emit('add')">
         <Plus /> {{ addLabel }}
       </Button>

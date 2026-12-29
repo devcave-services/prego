@@ -1,10 +1,10 @@
 import type { Direction, JointSite } from './JointSite'
-import type { FastenerLine, FastenerMarker, Joint, JointMethod, Level } from '../types'
+import type { FastenerMarker, Joint, JointMethod, Level } from '../types'
 import type { FasteningSettings, JoinMethod, JointOverride } from '@/types'
-import { fmt } from '../context'
+import { formatNumber } from '@/lib/format'
 import { extent, planeAxes, spread, thicknessAxis } from '../geometry'
-import { boltLine, bracketLine, dowelLine, minifixLine, nailLine, nutLine, pinLine, screwLine, selfDrillingLine, weldLine } from './hardwareLines'
-import { at, joint } from './JointSite'
+import { boltLine, bracketFixings, bracketLine, dowelDiameter, dowelLine, minifixLine, nailLine, nutLine, pilotHole, pinLine, screwLine, selfDrillingLine, weldLine } from './hardwareLines'
+import { at, canWeld, joint } from './JointSite'
 
 /** Thinnest edge that still holds a 3.5 mm screw without splitting. */
 export const MIN_SCREW_EDGE_MM = 12
@@ -12,6 +12,8 @@ export const MIN_SCREW_EDGE_MM = 12
 const MIN_MINIFIX_PANEL_MM = 15
 const MINIFIX_SPACING_MM = 250
 const DOWEL_SPACING_MM = 150
+/** Wood left between the end of a dowel and the other face. */
+const DOWEL_COVER_MM = 3
 const BRACKET_SPACING_MM = 400
 const STITCH_WELD_MM = 30
 
@@ -28,7 +30,6 @@ export interface JointOptions {
  */
 export abstract class JointStrategy {
   abstract readonly method: JointMethod
-  abstract readonly label: string
 
   abstract applies(site: JointSite): boolean
 
@@ -41,7 +42,6 @@ export abstract class JointStrategy {
 
 export class ScrewsStrategy extends JointStrategy {
   readonly method = 'screws'
-  readonly label = 'Parafusos'
 
   applies(site: JointSite): boolean {
     if (site.hasGlass)
@@ -74,23 +74,23 @@ export class ScrewsStrategy extends JointStrategy {
     let level: Level = 'ok'
 
     if (d.throughSpec.isMetal && !d.intoSpec.isMetal)
-      notes.push(`Furar "${d.through.name}" com broca de ${fmt(diameter + 0.5, 1)} mm e parafusar em "${d.into.name}".`)
+      notes.push(`Furar "${d.through.name}" com broca de ${formatNumber(diameter + 0.5, 1)} mm e parafusar em "${d.into.name}".`)
     else if (d.intoSpec.isMetal)
       notes.push(`Parafuso autobrocante através de "${d.through.name}" na chapa de "${d.into.name}".`)
     else
-      notes.push(`Parafusar através de "${d.through.name}" até ${site.faceOf(d.intoBox, d.intoSpec) ? 'a face' : 'a borda'} de "${d.into.name}".`, `Furo-guia Ø ${fmt(Math.round(diameter * 0.7 * 2) / 2, 1)} mm com escareador; mantenha ${fmt(fastening.edge_distance_mm)} mm das pontas.`)
+      notes.push(`Parafusar através de "${d.through.name}" até ${site.faceOf(d.intoBox, d.intoSpec) ? 'a face' : 'a borda'} de "${d.into.name}".`, `Furo-guia ${pilotHole(diameter)} com escareador; mantenha ${formatNumber(fastening.edge_distance_mm)} mm das pontas.`)
 
     if (!d.intoSpec.isMetal && edge < MIN_SCREW_EDGE_MM) {
       level = 'warning'
-      notes.push(`A borda de "${d.into.name}" tem ${fmt(edge)} mm: fina demais para parafuso. Prefira cantoneiras.`)
+      notes.push(`A borda de "${d.into.name}" tem ${formatNumber(edge)} mm: fina demais para parafuso. Prefira cantoneiras.`)
     }
     else if (length > through + into) {
       level = 'warning'
-      notes.push(`O parafuso de ${fmt(length)} mm atravessa "${d.into.name}" (${fmt(into)} mm).`)
+      notes.push(`O parafuso de ${formatNumber(length)} mm atravessa "${d.into.name}" (${formatNumber(into)} mm).`)
     }
     else if (auto.short && !override?.length_mm) {
       level = 'warning'
-      notes.push(`Só cabe parafuso de ${fmt(length)} mm: ${fmt(length - through)} mm de rosca na peça receptora.`)
+      notes.push(`Só cabe parafuso de ${formatNumber(length)} mm: ${formatNumber(length - through)} mm de rosca na peça receptora.`)
     }
 
     if (!d.throughSpec.isMetal && site.isExterior(head))
@@ -124,7 +124,6 @@ export class ScrewsStrategy extends JointStrategy {
 
 export class MinifixStrategy extends JointStrategy {
   readonly method = 'minifix'
-  readonly label = 'Minifix'
 
   applies(site: JointSite): boolean {
     const d = site.direction()
@@ -162,7 +161,6 @@ export class MinifixStrategy extends JointStrategy {
 
 export class DowelsStrategy extends JointStrategy {
   readonly method = 'dowels'
-  readonly label = 'Cavilhas'
 
   applies(site: JointSite): boolean {
     return site.bothWood && !site.thin(site.A, site.specA) && !site.thin(site.B, site.specB)
@@ -170,28 +168,36 @@ export class DowelsStrategy extends JointStrategy {
 
   design(site: JointSite, options: JointOptions): Joint {
     const thinnest = Math.min(extent(site.A, thicknessAxis(site.A)), extent(site.B, thicknessAxis(site.B)))
-    const diameter = options.override?.diameter_mm ?? (thinnest >= 15 ? 8 : 6)
-    const length = options.override?.length_mm ?? 30
+    const diameter = options.override?.diameter_mm ?? dowelDiameter(thinnest)
+    // The hole stops short of the outer face: in a 15 mm side most of the dowel goes into the shelf...
+    const roomA = extent(site.A, site.axis) - DOWEL_COVER_MM
+    const roomB = extent(site.B, site.axis) - DOWEL_COVER_MM
+    const length = options.override?.length_mm ?? Math.max(10, Math.min(30, Math.floor((roomA + roomB) / 5) * 5))
+    const inA = Math.min(roomA, Math.max(length / 2, length - roomB))
+    const { side } = site.contact
     const positions = site.positions(DOWEL_SPACING_MM, options.fastening.edge_distance_mm, 2, this.count(options))
     const butt = !site.faceA && !site.faceB
+    const tight = length > roomA + roomB
 
     return joint({
       ...site.base,
       method: 'dowels',
       structural: true,
-      level: butt ? 'warning' : 'ok',
+      level: butt || tight ? 'warning' : 'ok',
       fastener: dowelLine(diameter, length, positions.length),
-      markers: site.line(positions, site.plane - length / 2, site.plane + length / 2, 'dowel', diameter / 2),
-      notes: butt
-        ? ['Emenda topo a topo: só cola + cavilhas. Se for estrutural, reforce por trás com travessa ou sarrafo.']
-        : ['Cavilhas com cola, sem cabeça aparente. Use um gabarito de furação para alinhar os furos.'],
+      markers: site.line(positions, site.plane - side * inA, site.plane + side * (length - inA), 'dowel', diameter / 2),
+      notes: [
+        butt
+          ? 'Emenda topo a topo: só cola + cavilhas. Se for estrutural, reforce por trás com travessa ou sarrafo.'
+          : 'Cavilhas com cola, sem cabeça aparente. Use um gabarito de furação para alinhar os furos.',
+        ...(tight ? [`Cabem só ~${formatNumber(roomA + roomB)} mm de cavilha: a de ${formatNumber(length)} mm sai do outro lado.`] : []),
+      ],
     })
   }
 }
 
 export class NailsStrategy extends JointStrategy {
   readonly method = 'nails'
-  readonly label = 'Pregos / grampos'
 
   applies(site: JointSite): boolean {
     const d = this.direction(site)
@@ -215,7 +221,7 @@ export class NailsStrategy extends JointStrategy {
       structural: true,
       fastener: nailLine(length, positions.length),
       markers: site.line(positions, head, head + d.dir * length, 'nail', 0.9),
-      notes: [`Pregar ou grampear "${d.through.name}" a cada ${fmt(spacing)} mm, com cola.`],
+      notes: [`Pregar ou grampear "${d.through.name}" a cada ${formatNumber(spacing)} mm, com cola.`],
     })
   }
 
@@ -232,7 +238,6 @@ export class NailsStrategy extends JointStrategy {
 
 export class GrooveStrategy extends JointStrategy {
   readonly method = 'groove'
-  readonly label = 'Canal (rasgo)'
 
   applies(site: JointSite): boolean {
     return this.pair(site) !== null
@@ -246,7 +251,7 @@ export class GrooveStrategy extends JointStrategy {
       ...site.base,
       method: 'groove',
       structural: true,
-      notes: [`Encaixar "${thin.part.name}" num canal (rasgo) de ${fmt(t + 0.5, 1)} × 8 mm em "${host.name}", com cola.`],
+      notes: [`Encaixar "${thin.part.name}" num canal (rasgo) de ${formatNumber(t + 0.5, 1)} × 8 mm em "${host.name}", com cola.`],
     })
   }
 
@@ -265,7 +270,6 @@ export class GrooveStrategy extends JointStrategy {
 
 export class BracketsStrategy extends JointStrategy {
   readonly method = 'brackets'
-  readonly label = 'Cantoneiras'
 
   applies(site: JointSite): boolean {
     return !site.hasGlass && site.direction() !== null && !(site.faceA && site.faceB)
@@ -276,11 +280,11 @@ export class BracketsStrategy extends JointStrategy {
     const positions = site.positions(BRACKET_SPACING_MM, 50, 2, this.count(options))
     const n = positions.length
     // Steel brackets are bolted to metal and screwed to wood...
-    const [bracket, extras, how]: [FastenerLine, FastenerLine[], string] = site.bothMetal
-      ? [bracketLine(40, n, true), [boltLine(6, 20, n * 2), nutLine(6, n * 2)], 'aparafusadas com porca']
+    const [bracket, how] = site.bothMetal
+      ? [bracketLine(40, n, true), 'aparafusadas com porca']
       : site.hasMetal
-        ? [bracketLine(30, n, true), [boltLine(6, 20, n), nutLine(6, n), screwLine(4, 20, n)], 'com porca no metal e parafuso na madeira']
-        : [bracketLine(20, n), [screwLine(3.5, 16, n * 2)], 'parafusadas']
+        ? [bracketLine(30, n, true), 'com porca no metal e parafuso na madeira']
+        : [bracketLine(20, n), 'parafusadas']
 
     return joint({
       ...site.base,
@@ -289,7 +293,7 @@ export class BracketsStrategy extends JointStrategy {
       method: 'brackets',
       structural: true,
       fastener: bracket,
-      extras,
+      extras: bracketFixings([site.specA, site.specB].filter(s => s.isMetal).length, n),
       markers: site.line(positions, site.plane - d.dir * 10, site.plane + d.dir * 10, 'bracket', 3),
       notes: [`Cantoneiras por dentro, ${how} em "${d.through.name}" e em "${d.into.name}".`],
     })
@@ -298,10 +302,9 @@ export class BracketsStrategy extends JointStrategy {
 
 export class WeldStrategy extends JointStrategy {
   readonly method = 'weld'
-  readonly label = 'Solda'
 
   applies(site: JointSite): boolean {
-    return site.bothMetal && site.specA.family === site.specB.family && site.specA.family !== 'aluminum'
+    return canWeld(site.specA, site.specB)
   }
 
   design(site: JointSite, options: JointOptions): Joint {
@@ -345,7 +348,7 @@ export class WeldStrategy extends JointStrategy {
       fastener: weldLine(beads),
       markers,
       notes: [
-        `${beads} ${beads === 1 ? 'cordão' : 'cordões'}, ~${fmt(totalMm / 10)} cm de solda. Ponteie, confira o esquadro e só então solde.`,
+        `${beads} ${beads === 1 ? 'cordão' : 'cordões'}, ~${formatNumber(totalMm / 10)} cm de solda. Ponteie, confira o esquadro e só então solde.`,
         'Lixe e pinte (fundo anticorrosivo) depois de soldar.',
       ],
     })
@@ -354,7 +357,6 @@ export class WeldStrategy extends JointStrategy {
 
 export class BoltsStrategy extends JointStrategy {
   readonly method = 'bolts'
-  readonly label = 'Parafusos com porca'
 
   applies(site: JointSite): boolean {
     return !site.hasGlass && extent(site.A, site.axis) + extent(site.B, site.axis) <= 160
@@ -380,8 +382,8 @@ export class BoltsStrategy extends JointStrategy {
       extras: [nutLine(diameter, positions.length)],
       markers: site.line(positions, from, from + dir * length, 'bolt', diameter / 2),
       notes: [
-        `Atravessa "${site.a.name}" e "${site.b.name}" (${fmt(grip)} mm) com furo de ${fmt(diameter + 1)} mm.`,
-        ...(level === 'warning' ? [`M${fmt(diameter)} × ${fmt(length)} é curto para ${fmt(grip)} mm de aperto: falta rosca para a porca.`] : []),
+        `Atravessa "${site.a.name}" e "${site.b.name}" (${formatNumber(grip)} mm) com furo de ${formatNumber(diameter + 1)} mm.`,
+        ...(level === 'warning' ? [`M${formatNumber(diameter)} × ${formatNumber(length)} é curto para ${formatNumber(grip)} mm de aperto: falta rosca para a porca.`] : []),
       ],
     })
   }
@@ -389,7 +391,6 @@ export class BoltsStrategy extends JointStrategy {
 
 export class GlueStrategy extends JointStrategy {
   readonly method = 'glue'
-  readonly label = 'Só cola'
 
   applies(): boolean {
     return true
@@ -413,7 +414,6 @@ export class GlueStrategy extends JointStrategy {
 /** A part resting on top of another: gravity holds it (glass shelves on supports, loose shelves). */
 export class BearingStrategy extends JointStrategy {
   readonly method = 'bearing'
-  readonly label = 'Apoiada'
 
   applies(site: JointSite): boolean {
     return site.axis === 1
@@ -433,7 +433,6 @@ export class BearingStrategy extends JointStrategy {
 
 export class NoneStrategy extends JointStrategy {
   readonly method = 'contact'
-  readonly label = 'Sem fixação'
 
   applies(): boolean {
     return true
@@ -452,7 +451,6 @@ export class NoneStrategy extends JointStrategy {
 /** Adjustable shelves sit on pins in a row of holes (32 mm system). */
 export class PinsStrategy extends JointStrategy {
   readonly method = 'pins'
-  readonly label = 'Pinos'
 
   applies(site: JointSite): boolean {
     const shelf = this.shelfSide(site)

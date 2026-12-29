@@ -23,8 +23,6 @@ export abstract class CrossSection {
     this.height = height
   }
 
-  abstract readonly shape: SectionShape | 'solid'
-
   /** mm² */
   abstract area(): number
 
@@ -51,8 +49,6 @@ export abstract class CrossSection {
 }
 
 export class SolidRectangle extends CrossSection {
-  readonly shape = 'solid' as const
-
   area(): number {
     return this.width * this.height
   }
@@ -68,13 +64,11 @@ export class SolidRectangle extends CrossSection {
 
 /** Square or rectangular hollow section ("metalon"). */
 export class RectangularTube extends CrossSection {
-  readonly shape: 'square' | 'rectangular'
   readonly wall: number
 
   constructor(width: number, height: number, wall: number) {
     super(width, height)
     this.wall = Math.min(wall, width / 2, height / 2)
-    this.shape = width === height ? 'square' : 'rectangular'
   }
 
   area(): number {
@@ -93,7 +87,6 @@ export class RectangularTube extends CrossSection {
 }
 
 export class RoundTube extends CrossSection {
-  readonly shape = 'round' as const
   readonly wall: number
 
   constructor(diameter: number, wall: number) {
@@ -162,8 +155,6 @@ abstract class CompositeSection extends CrossSection {
 
 /** "Cantoneira": an L with one leg along the width (at the bottom) and one up the side. */
 export class AngleSection extends CompositeSection {
-  readonly shape = 'angle' as const
-
   protected rects(): Rect[] {
     const t = this.wall
 
@@ -180,8 +171,6 @@ export class AngleSection extends CompositeSection {
 
 /** "Perfil U": a web along the width and two flanges up the sides. */
 export class ChannelSection extends CompositeSection {
-  readonly shape = 'channel' as const
-
   protected rects(): Rect[] {
     const t = this.wall
 
@@ -195,11 +184,6 @@ export class ChannelSection extends CompositeSection {
   rotated(): ChannelSection {
     return new ChannelSection(this.height, this.width, this.wall)
   }
-}
-
-/** "Barra chata": a solid flat bar. */
-export class FlatBar extends SolidRectangle {
-  override readonly shape = 'solid' as const
 }
 
 /** Builds the section of a stock bar from its catalogue sizes. */
@@ -216,6 +200,6 @@ export function sectionFor(shape: SectionShape, width: number, height: number, w
     case 'channel':
       return new ChannelSection(width, height, wall)
     case 'flat':
-      return new FlatBar(width, wall)
+      return new SolidRectangle(width, wall)
   }
 }

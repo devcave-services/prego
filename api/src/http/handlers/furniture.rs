@@ -3,13 +3,14 @@ use std::collections::HashSet;
 use laravel::http::{Created, NoContent};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::validation::{InvalidInput, Rule, Rules};
+use laravel::validation::{InvalidInput, Rules};
 use schemars::JsonSchema;
 
-use crate::http::middleware::Current;
+use crate::http::handlers::references::only_own_records;
+use crate::http::middleware::{Current, Visible};
 use crate::models::{
-    Accessory, Fastening, Furniture, FurnitureCategory, JointOverride, LoadProfile, Material, Mechanism, Member,
-    Mounting, Part, PartCut, SceneModel, SceneObject, Tenant,
+    Accessory, Fastening, Furniture, FurnitureCategory, JointOverride, LoadProfile, Mechanism, Member, Mounting, Part,
+    PartCut, SceneObject,
 };
 
 #[laravel::input(fills = Furniture)]
@@ -53,17 +54,10 @@ pub struct FurnitureInput {
 }
 
 impl FurnitureInput {
-    /// Parts and accessories may only use the tenant's own materials, and decorations its own models.
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let member = Current::of(request)?;
+        let tenant = &Current::of(request)?.tenant;
 
-        Ok(only_own_records(
-            rules,
-            &member.tenant,
-            self.parts.len(),
-            self.accessories.len(),
-            self.decorations.len(),
-        ))
+        only_own_records(rules, tenant, &self.parts, &self.accessories, &self.decorations).await
     }
 }
 
@@ -99,20 +93,16 @@ pub async fn store(
 
 /// Shows one piece of furniture with its parts, mechanisms, accessories and fastening.
 #[mcp::tool(name = "get_furniture")]
-pub async fn show(Current(member): Current<Member>, furniture: Furniture) -> laravel::Result<Json<Furniture>> {
-    member.ensure_owns(&furniture)?;
-
-    Ok(Json(furniture))
+pub async fn show(Visible(furniture): Visible<Furniture>) -> Json<Furniture> {
+    Json(furniture)
 }
 
 /// Replaces a piece of furniture. Send every field, starting from `get_furniture`: lists left out become empty.
 #[mcp::tool(name = "update_furniture")]
 pub async fn update(
-    Current(member): Current<Member>,
-    mut furniture: Furniture,
+    Visible(mut furniture): Visible<Furniture>,
     Valid(input): Valid<FurnitureInput>,
 ) -> laravel::Result<Json<Furniture>> {
-    member.ensure_owns(&furniture)?;
     check_part_references(&input.parts, &input.mechanisms, &input.joint_overrides)?;
 
     update!(furniture { ..input }).await?;
@@ -120,43 +110,10 @@ pub async fn update(
     Ok(Json(furniture))
 }
 
-pub async fn destroy(Current(member): Current<Member>, furniture: Furniture) -> laravel::Result<NoContent> {
-    member.ensure_owns(&furniture)?;
-
+pub async fn destroy(Visible(furniture): Visible<Furniture>) -> laravel::Result<NoContent> {
     furniture.delete().await?;
 
     Ok(NoContent)
-}
-
-/// Limits so many parts and accessories to the tenant's materials, and so many decorations to its 3D models.
-pub(super) fn only_own_records(
-    rules: Rules,
-    tenant: &Tenant,
-    parts: usize,
-    accessories: usize,
-    decorations: usize,
-) -> Rules {
-    let parts = (0..parts).map(|index| format!("parts.{index}.material_id"));
-    let accessories = (0..accessories).map(|index| format!("accessories.{index}.material_id"));
-
-    let rules = (0..decorations).fold(rules, |rules, index| {
-        rules.field(
-            format!("decorations.{index}.model_id"),
-            [Rule::exists(SceneModel::id).filter(SceneModel::owned_by(tenant))],
-        )
-    });
-
-    parts
-        .chain(accessories)
-        .fold(rules, |rules, field| only_own_material(rules, tenant, field))
-}
-
-/// Limits a field to the tenant's materials.
-pub(super) fn only_own_material(rules: Rules, tenant: &Tenant, field: impl Into<String>) -> Rules {
-    rules.field(
-        field.into(),
-        [Rule::exists(Material::id).filter(Material::owned_by(tenant))],
-    )
 }
 
 /// Mechanisms and joint overrides name parts by uid, so they must name parts of the same furniture or module.

@@ -20,14 +20,14 @@ use crate::http::handlers::shared::material_families::MaterialFamilyInput;
 use crate::http::handlers::shared::part_templates::SharedPieceInput;
 use crate::http::handlers::standards::Standards;
 use crate::models::{
-    Entry, Furniture, House, Invitation, LightKind, Material, MechanismKind, OpeningKind, PartFastenerKind,
+    Entry, Fastening, Furniture, House, Invitation, LightKind, Material, MechanismKind, OpeningKind, PartFastenerKind,
     PartTemplate, RoomType, SceneModel, Setting, Tenant, Wall,
 };
 use crate::seeders::Workshop;
 use crate::services::carpentry::BuiltModule;
 use crate::services::material_import::MaterialCandidate;
 use crate::services::model_library::{LibraryFiles, LibraryModel};
-use crate::support::rules::RULES;
+use crate::support::rules::{LIMITS, RULES};
 use crate::support::typescript::{Declarations, constant};
 
 const HEADER: &str = "// Written by the API's `laravel front:contract`. Don't edit it by hand.\n";
@@ -47,7 +47,7 @@ pub fn files() -> laravel::Result<Vec<SharedFile>> {
         },
         SharedFile {
             path: "../front/src/engine/rules.ts",
-            contents: format!("{HEADER}\n{}", constant("RULES", &RULES)?),
+            contents: rules()?,
         },
         SharedFile {
             path: "../front/src/test/fixtures/standards.json",
@@ -58,6 +58,16 @@ pub fn files() -> laravel::Result<Vec<SharedFile>> {
             contents: fixtures::catalog()?,
         },
     ])
+}
+
+fn rules() -> laravel::Result<String> {
+    let constants = [
+        constant("RULES", &RULES)?,
+        constant("LIMITS", &LIMITS)?,
+        constant("DEFAULT_FASTENING", &Fastening::default())?,
+    ];
+
+    Ok(format!("{HEADER}\n{}", constants.join("\n")))
 }
 
 fn types() -> String {

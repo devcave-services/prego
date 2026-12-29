@@ -1,12 +1,11 @@
 use laravel::http::Created;
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::validation::{Rule, Rules};
 use schemars::JsonSchema;
 
 use crate::http::handlers::Restored;
-use crate::http::middleware::Current;
-use crate::models::{Entry, Member, RoomType, Tenant, new_key};
+use crate::http::middleware::{Current, Visible};
+use crate::models::{Entry, Member, RoomType, new_key};
 
 #[laravel::input(fills = RoomType)]
 #[derive(JsonSchema)]
@@ -41,36 +40,17 @@ pub async fn store(
 /// Changing a shared room type makes the tenant's own version of it, which takes its place.
 pub async fn update(
     Current(member): Current<Member>,
-    room_type: RoomType,
+    Visible(room_type): Visible<RoomType>,
     Valid(input): Valid<RoomTypeInput>,
 ) -> laravel::Result<Json<Entry<RoomType>>> {
-    member.ensure_sees(&room_type)?;
-
-    let key = room_type.key.clone();
-    let room_type = match room_type.version_of(&member.tenant).await? {
-        Some(mut version) => {
-            update!(version { ..input }).await?;
-            version
-        }
-        None => {
-            create!(RoomType {
-                tenant_id: member.tenant.id,
-                key,
-                ..input
-            })
-            .await?
-        }
-    };
+    let mut room_type = room_type.version_of(&member.tenant).await?;
+    update!(room_type { ..input }).await?;
 
     Ok(Json(room_type.into_entry().await?))
 }
 
 /// Deleting the tenant's version of a shared room type brings the shared one back.
-pub async fn destroy(
-    Current(member): Current<Member>,
-    room_type: RoomType,
-) -> laravel::Result<Json<Restored<Entry<RoomType>>>> {
-    member.ensure_sees(&room_type)?;
+pub async fn destroy(Visible(room_type): Visible<RoomType>) -> laravel::Result<Json<Restored<Entry<RoomType>>>> {
     if room_type.tenant_id.is_none() {
         laravel::abort!(409, "Os tipos de cômodo que vêm prontos não podem ser excluídos.");
     }
@@ -81,16 +61,4 @@ pub async fn destroy(
     Ok(Json(Restored {
         restored: room_type.discard().await?,
     }))
-}
-
-/// Limits so many `rooms` to the types a tenant sees or, without one, to the shared ones.
-pub(super) fn only_known_rooms(rules: Rules, tenant: Option<&Tenant>, rooms: usize) -> Rules {
-    (0..rooms).fold(rules, |rules, index| {
-        let known = match tenant {
-            Some(tenant) => RoomType::owned_by(tenant) | RoomType::is_shared(),
-            None => RoomType::is_shared(),
-        };
-
-        rules.field(format!("rooms.{index}"), [Rule::exists(RoomType::key).filter(known)])
-    })
 }

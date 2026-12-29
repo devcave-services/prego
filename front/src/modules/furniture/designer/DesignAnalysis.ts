@@ -1,14 +1,14 @@
 import type { ComputedRef, Ref } from 'vue'
 import type { Analysis, FastenerMarker, ResolvedMechanism } from '@/engine'
 import type { Estimate } from '@/lib/estimate'
+import type { ProblemLevel } from '@/lib/problems'
 import type { FurnitureInput } from '@/types'
 import { computed } from 'vue'
 import { analyzeFurniture, FixingDesigner } from '@/engine'
 import { estimateFurniture } from '@/lib/estimate'
 import { boundingBox } from '@/lib/parts'
+import { worstLevels } from '@/lib/problems'
 import { useMaterialsStore, useSettingsStore } from '@/stores'
-
-type ProblemLevel = 'warning' | 'error'
 
 /** The API takes this much from the assistant's context. */
 const MOST_ISSUES = 60
@@ -35,7 +35,10 @@ export class DesignAnalysis {
 
     this.report = computed(() => analyzeFurniture(draft.value, materials.byId, settings.analysis))
     this.estimate = computed(() => estimateFurniture(draft.value, materials.items, settings.settings))
-    this.levels = computed(() => this.worstLevels())
+    this.levels = computed(() => worstLevels([
+      ...this.report.value.checks.map(c => ({ level: c.level, uids: c.part_uids })),
+      ...this.estimate.value.alerts.map(a => ({ level: a.level, uids: a.part_uid ? [a.part_uid] : [] })),
+    ]))
     this.problems = computed(() => {
       const all = [...this.report.value.checks, ...this.estimate.value.alerts].map(problem => problem.level)
       return { errors: all.filter(l => l === 'error').length, warnings: all.filter(l => l === 'warning').length }
@@ -53,15 +56,5 @@ export class DesignAnalysis {
     this.fixingDesigner = computed(() => FixingDesigner.for(draft.value, materials.byId, settings.analysis))
     this.names = computed(() => new Map(draft.value.parts.map(p => [p.uid, p.name])))
     this.bounds = computed(() => boundingBox(draft.value.parts))
-  }
-
-  private worstLevels(): Map<string, ProblemLevel> {
-    const levels = new Map<string, ProblemLevel>(this.report.value.partLevels)
-    for (const alert of this.estimate.value.alerts) {
-      if (alert.part_uid && alert.level !== 'info' && levels.get(alert.part_uid) !== 'error')
-        levels.set(alert.part_uid, alert.level)
-    }
-
-    return levels
   }
 }

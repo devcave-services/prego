@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ModuleDetails, RoomFilter as Room } from '@/domain/modules'
 import type { BuiltModule, FurnitureModuleInput, ModuleSection } from '@/types'
-import { LayoutGrid, Plus, Search } from '@lucide/vue'
+import { LayoutGrid, Plus } from '@lucide/vue'
 import { computed, ref, shallowRef } from 'vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -9,8 +9,8 @@ import LoadGate from '@/components/LoadGate.vue'
 import ModuleDialog from '@/components/catalog/ModuleDialog.vue'
 import RoomFilter from '@/components/catalog/RoomFilter.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import SearchField from '@/components/SearchField.vue'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { useLoader } from '@/composables/useLoader'
 import { suitsRoom } from '@/domain/modules'
 import { moduleSectionLabels } from '@/lib/format'
@@ -114,10 +114,7 @@ async function remove() {
       <div class="space-y-8">
         <div class="space-y-3">
           <RoomFilter v-model="room" />
-          <div class="relative max-w-md">
-            <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
-            <Input v-model="search" placeholder="Buscar módulo…" aria-label="Buscar módulo" class="pl-10" data-testid="module-search" />
-          </div>
+          <SearchField v-model="search" class="max-w-md" placeholder="Buscar módulo…" aria-label="Buscar módulo" data-testid="module-search" />
         </div>
 
         <section v-for="group in groups" :key="group.id" class="space-y-3" :data-testid="`section-${group.id}`">

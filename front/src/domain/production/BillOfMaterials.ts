@@ -8,6 +8,7 @@ import { cutSize } from '@/lib/parts'
 import type { SlantedEnd } from './AngledCuts'
 import { AngledCuts } from './AngledCuts'
 import { EdgeBanding } from './EdgeBanding'
+import { round } from '@/lib/numbers'
 
 export type BomPartType = 'sheet' | 'bar' | 'loose'
 
@@ -88,7 +89,7 @@ export class BillOfMaterials {
   private readonly codes: Map<string, string>
   private readonly byUid: Map<string, FurniturePart>
 
-  private constructor(input: BomInput) {
+  constructor(input: BomInput) {
     this.estimate = input.estimate
     this.parts = groupParts(input)
     this.byUid = new Map(input.furniture.parts.map(p => [p.uid, p]))
@@ -116,10 +117,6 @@ export class BillOfMaterials {
         lines: update.lines,
       }
     })
-  }
-
-  static build(input: BomInput): BillOfMaterials {
-    return new BillOfMaterials(input)
   }
 
   get plan() {
@@ -244,8 +241,4 @@ function countOrigin(list: BomPartRow['furniture'], name: string | undefined) {
     known.quantity += 1
   else
     list.push({ name, quantity: 1 })
-}
-
-function round(value: number): number {
-  return Math.round(value * 10) / 10
 }

@@ -4,12 +4,15 @@ import type { Collision } from './geometry'
 import type { ManualFixing } from './manual'
 import type { AnalysisSettings } from './settings'
 import type { Analysis, AnalysisInput, Check, FastenerKind, FastenerLine, Joint } from './types'
-import { centerOfMass, createContext, fmt } from './context'
+import { formatNumber } from '@/lib/format'
+import { worstLevels } from '@/lib/problems'
+import { centerOfMass, createContext } from './context'
 import { designDoors } from './doors'
 import { designDrawers } from './drawers'
 import { checkGaps } from './gaps'
 import { findContacts } from './geometry'
-import { addLines, JointDesigner } from './joints'
+import { JointDesigner } from './joints'
+import { sumLines } from './joints/hardwareLines'
 import { FixingDesigner, withFixings } from './manual'
 import { isTilted } from './rotation'
 import { checkCuts } from './solid'
@@ -85,7 +88,7 @@ export function analyzeFurniture(input: AnalysisInput, materials: Map<number, Ma
     fixings,
     checks,
     supported,
-    partLevels: partLevels(checks),
+    partLevels: worstLevels(checks.map(c => ({ level: c.level, uids: c.part_uids }))),
     stats: {
       weight_kg: empty.kg,
       content_kg: [...ctx.contentKg.values()].reduce((sum, kg) => sum + kg, 0),
@@ -195,7 +198,7 @@ function collisionCheck(c: Collision): Check {
     level: 'error',
     code: 'collision',
     title: 'Peças sobrepostas',
-    message: `"${c.a.name}" e "${c.b.name}" ocupam o mesmo espaço (${c.overlap.map(o => fmt(o)).join(' × ')} mm).`,
+    message: `"${c.a.name}" e "${c.b.name}" ocupam o mesmo espaço (${c.overlap.map(o => formatNumber(o)).join(' × ')} mm).`,
     hint: isTilted(c.a) || isTilted(c.b) ? TRIM_HINT : 'Mova ou redimensione uma delas. Encostadas, sem sobrepor, viram uma junta.',
     part_uids: [c.a.uid, c.b.uid],
   }
@@ -247,29 +250,10 @@ function jointChecks(ctx: Context, joints: Joint[]): Check[] {
 }
 
 function aggregate(joints: Joint[], others: FastenerLine[]): FastenerLine[] {
-  const lines = new Map<string, FastenerLine>()
+  const lines = [...joints.flatMap(j => [...(j.fastener ? [j.fastener] : []), ...j.extras]), ...others]
 
-  for (const j of joints)
-    addLines(lines, [...(j.fastener ? [j.fastener] : []), ...j.extras])
-  addLines(lines, others)
-
-  return [...lines.values()].sort((a, b) =>
+  return sumLines(lines).sort((a, b) =>
     KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.spec.localeCompare(b.spec, 'pt-BR', { numeric: true }))
-}
-
-function partLevels(checks: Check[]): Map<string, 'warning' | 'error'> {
-  const levels = new Map<string, 'warning' | 'error'>()
-
-  for (const check of checks) {
-    if (check.level === 'info')
-      continue
-    for (const uid of check.part_uids) {
-      if (levels.get(uid) !== 'error')
-        levels.set(uid, check.level)
-    }
-  }
-
-  return levels
 }
 
 function describe(parts: FurniturePart[]): string {

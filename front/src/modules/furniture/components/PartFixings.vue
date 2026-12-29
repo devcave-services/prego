@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { ManualFixing } from '@/engine'
 import type { FurniturePart, HingeEdge, PartFastener, PartFastenerKind } from '@/types'
 import { CircleAlert, CircleCheck, MousePointerClick, Trash2, TriangleAlert } from '@lucide/vue'
 import NumberField from '@/components/NumberField.vue'
@@ -8,22 +7,19 @@ import PropertyField from '@/components/editor/PropertyField.vue'
 import { Button } from '@/components/ui/button'
 import { faceAxes, sizeOf } from '@/domain/furniture'
 import { Standards } from '@/domain/standards'
+import { formatDecimal } from '@/lib/format'
 import { PART_FACE_OPTIONS, PART_FASTENER_OPTIONS } from '@/lib/options'
+import { useDesigner } from '@/modules/furniture/designer/Designer'
 import { FASTENER_COLORS } from '@/three/fasteners'
 
 /** The fasteners the user put on this part; the selected one opens to be placed and sized exactly. */
-const props = defineProps<{
-  part: FurniturePart
-  fixings: ManualFixing[]
-  selected: string | null
-}>()
+const props = defineProps<{ part: FurniturePart }>()
 
-const emit = defineEmits<{
-  update: [fasteners: PartFastener[]]
-  select: [uid: string | null]
-  /** Go and click on the 3D view. */
-  place: []
-}>()
+const emit = defineEmits<{ update: [fasteners: PartFastener[]] }>()
+
+const designer = useDesigner()
+const { fixingUid } = designer.selection
+const { report } = designer.analysis
 
 const FROM = ['Da esquerda (X)', 'De baixo (Y)', 'De trás (Z)'] as const
 const TONES = {
@@ -32,19 +28,10 @@ const TONES = {
   error: { icon: CircleAlert, class: 'text-destructive' },
 }
 
-const designed = (uid: string) => props.fixings.find(f => f.uid === uid)
+const designed = (uid: string) => report.value.fixings.find(f => f.uid === uid)
 
 function patch(fastener: PartFastener, change: Partial<PartFastener>) {
   emit('update', props.part.fasteners.map(f => (f.uid === fastener.uid ? { ...f, ...change } : f)))
-}
-
-function setPosition(fastener: PartFastener, field: 'u_mm' | 'v_mm', axis: 0 | 1 | 2, value: number | null) {
-  patch(fastener, { [field]: Math.min(Math.max(value ?? 0, 0), sizeOf(props.part)[axis]) })
-}
-
-function setSize(fastener: PartFastener, field: 'diameter_mm' | 'length_mm', value: number | null) {
-  const [min, max] = field === 'length_mm' ? [5, 400] : [1, 30]
-  patch(fastener, { [field]: value === null ? null : Math.min(max, Math.max(min, value)) })
 }
 
 function setFace(fastener: PartFastener, face: HingeEdge) {
@@ -59,12 +46,12 @@ function setFace(fastener: PartFastener, face: HingeEdge) {
   <div class="grid gap-2" data-testid="part-fixings">
     <ul v-if="part.fasteners.length" class="divide-y rounded-lg border">
       <li v-for="f in part.fasteners" :key="f.uid" class="grid" data-testid="part-fixing">
-        <div class="flex items-center gap-1 pr-1" :class="f.uid === selected ? 'bg-accent' : ''">
+        <div class="flex items-center gap-1 pr-1" :class="f.uid === fixingUid ? 'bg-accent' : ''">
           <button
             type="button"
             class="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5 text-left text-[13px]"
-            :aria-expanded="f.uid === selected"
-            @click="emit('select', f.uid === selected ? null : f.uid)"
+            :aria-expanded="f.uid === fixingUid"
+            @click="fixingUid = f.uid === fixingUid ? null : f.uid"
           >
             <span class="size-2 shrink-0 rounded-full" :style="{ background: FASTENER_COLORS[f.kind] }" />
             <span class="min-w-0 flex-1 truncate">{{ designed(f.uid)?.spec }}</span>
@@ -75,7 +62,7 @@ function setFace(fastener: PartFastener, face: HingeEdge) {
           </Button>
         </div>
 
-        <div v-if="f.uid === selected" class="grid gap-3 border-t px-2.5 py-2.5">
+        <div v-if="f.uid === fixingUid" class="grid gap-3 border-t px-2.5 py-2.5">
           <ul class="text-muted-foreground grid gap-0.5 text-xs" data-testid="fixing-notes">
             <li v-for="note in designed(f.uid)?.notes" :key="note">
               {{ note }}
@@ -106,7 +93,7 @@ function setFace(fastener: PartFastener, face: HingeEdge) {
               :min="0"
               :max="sizeOf(part)[axis]"
               :data-testid="i ? 'fixing-v' : 'fixing-u'"
-              @update:model-value="value => setPosition(f, i ? 'v_mm' : 'u_mm', axis, value)"
+              @update:model-value="value => patch(f, { [i ? 'v_mm' : 'u_mm']: value })"
             />
             <NumberField
               v-if="Standards.current.hardware.diameters(f.kind).length"
@@ -114,24 +101,28 @@ function setFace(fastener: PartFastener, face: HingeEdge) {
               label="Diâmetro"
               suffix="mm"
               nullable
+              :min="1"
+              :max="30"
               :step="0.1"
-              :placeholder="`auto (${designed(f.uid)?.diameter_mm.toLocaleString('pt-BR') ?? ''})`"
-              @update:model-value="value => setSize(f, 'diameter_mm', value)"
+              :placeholder="`auto (${formatDecimal(designed(f.uid)?.diameter_mm ?? 0)})`"
+              @update:model-value="value => patch(f, { diameter_mm: value })"
             />
             <NumberField
               :model-value="f.length_mm"
               label="Comprimento"
               suffix="mm"
               nullable
+              :min="5"
+              :max="400"
               :placeholder="`auto (${designed(f.uid)?.length_mm ?? ''})`"
               data-testid="fixing-length"
-              @update:model-value="value => setSize(f, 'length_mm', value)"
+              @update:model-value="value => patch(f, { length_mm: value })"
             />
           </div>
         </div>
       </li>
     </ul>
-    <Button size="sm" variant="outline" data-testid="place-fixing" @click="emit('place')">
+    <Button size="sm" variant="outline" data-testid="place-fixing" @click="designer.startFastening()">
       <MousePointerClick /> Pôr fixação no 3D
     </Button>
     <p class="text-muted-foreground text-[11px] leading-snug">

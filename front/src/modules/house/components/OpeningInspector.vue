@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { HouseIssue } from '@/domain/house'
 import type { Opening, Room } from '@/types'
 import { ArrowLeft, Ruler, Trash2, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
@@ -8,24 +7,22 @@ import IconToggleGroup from '@/components/editor/IconToggleGroup.vue'
 import InspectorSection from '@/components/editor/InspectorSection.vue'
 import IssueCard from '@/components/editor/IssueCard.vue'
 import PropertyField from '@/components/editor/PropertyField.vue'
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { OPENING_LIMITS } from '@/domain/house'
+import ToolButton from '@/components/editor/ToolButton.vue'
 import { formatNumber, openingKindLabels, wallSideLabels } from '@/lib/format'
 import { DOOR_HINGE_OPTIONS, DOOR_SWING_OPTIONS, OPENING_KIND_OPTIONS, optionOf, WALL_SIDE_OPTIONS } from '@/lib/options'
+import { useHouseSession } from '@/modules/house/editor/HouseSession'
+import { LIMITS } from '@/engine/rules'
 
 /** The selected door, window or passage: its kind, wall, where along it, size, and how a door opens. */
 const props = defineProps<{
   opening: Opening
   room: Room
-  issues: HouseIssue[]
 }>()
 
-const emit = defineEmits<{
-  update: [patch: Partial<Omit<Opening, 'uid'>>]
-  back: []
-  remove: []
-}>()
+const house = useHouseSession()
+const { doc, selection } = house
+const { issues } = selection
+const update = (patch: Partial<Omit<Opening, 'uid'>>) => doc.value.updateOpening(props.room.uid, props.opening.uid, patch)
 
 const icon = computed(() => optionOf(OPENING_KIND_OPTIONS, props.opening.kind)?.icon)
 const wallLength = computed(() => props.opening.wall === 'top' || props.opening.wall === 'bottom' ? props.room.width_mm : props.room.depth_mm)
@@ -36,14 +33,7 @@ const fromLabel = computed(() => props.opening.wall === 'top' || props.opening.w
 <template>
   <div>
     <div class="flex items-start gap-2 border-b px-3 py-3">
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button size="icon-sm" variant="ghost" aria-label="Voltar ao cômodo" @click="emit('back')">
-            <ArrowLeft />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Voltar para {{ room.name }}</TooltipContent>
-      </Tooltip>
+      <ToolButton :icon="ArrowLeft" :label="`Voltar para ${room.name}`" @click="selection.leave()" />
       <component :is="icon" class="text-muted-foreground mt-1 size-4 shrink-0" />
       <div class="min-w-0 flex-1">
         <h3 class="font-medium" data-testid="opening-title">
@@ -53,14 +43,7 @@ const fromLabel = computed(() => props.opening.wall === 'top' || props.opening.w
           {{ room.name }} · {{ wallSideLabels[opening.wall].toLowerCase() }}
         </p>
       </div>
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button size="icon-sm" variant="ghost" class="text-destructive hover:text-destructive" aria-label="Remover abertura" data-testid="opening-remove" @click="emit('remove')">
-            <Trash2 />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Remover <kbd class="ml-1 opacity-70">Del</kbd></TooltipContent>
-      </Tooltip>
+      <ToolButton :icon="Trash2" label="Remover abertura" shortcut="Del" class="text-destructive hover:text-destructive" data-testid="opening-remove" @click="house.removeSelected()" />
     </div>
 
     <div class="grid gap-3 border-b px-3 py-3">
@@ -71,7 +54,7 @@ const fromLabel = computed(() => props.opening.wall === 'top' || props.opening.w
           labels
           label="Tipo de abertura"
           data-testid="opening-kind"
-          @update:model-value="value => value && emit('update', { kind: value })"
+          @update:model-value="value => value && update({ kind: value })"
         />
       </PropertyField>
       <PropertyField label="Parede" :hint="wallSideLabels[opening.wall]">
@@ -80,7 +63,7 @@ const fromLabel = computed(() => props.opening.wall === 'top' || props.opening.w
           :options="WALL_SIDE_OPTIONS"
           label="Parede"
           data-testid="opening-wall"
-          @update:model-value="value => value && emit('update', { wall: value })"
+          @update:model-value="value => value && update({ wall: value })"
         />
       </PropertyField>
     </div>
@@ -92,19 +75,19 @@ const fromLabel = computed(() => props.opening.wall === 'top' || props.opening.w
           label="Largura"
           suffix="mm"
           :step="50"
-          :min="OPENING_LIMITS.minSize"
-          :max="OPENING_LIMITS.maxWidth"
+          :min="LIMITS.opening_min_mm"
+          :max="LIMITS.opening_max_width_mm"
           data-testid="opening-width"
-          @update:model-value="value => emit('update', { width_mm: value ?? OPENING_LIMITS.minSize })"
+          @update:model-value="value => update({ width_mm: value })"
         />
         <NumberField
           :model-value="opening.height_mm"
           label="Altura"
           suffix="mm"
           :step="50"
-          :min="OPENING_LIMITS.minSize"
-          :max="OPENING_LIMITS.maxHeight"
-          @update:model-value="value => emit('update', { height_mm: value ?? OPENING_LIMITS.minSize })"
+          :min="LIMITS.opening_min_mm"
+          :max="LIMITS.opening_max_height_mm"
+          @update:model-value="value => update({ height_mm: value })"
         />
         <NumberField
           :model-value="opening.offset_mm"
@@ -114,7 +97,7 @@ const fromLabel = computed(() => props.opening.wall === 'top' || props.opening.w
           :min="0"
           :max="wallLength"
           data-testid="opening-offset"
-          @update:model-value="value => emit('update', { offset_mm: value ?? 0 })"
+          @update:model-value="value => update({ offset_mm: value })"
         />
         <NumberField
           v-if="opening.kind === 'window'"
@@ -123,8 +106,8 @@ const fromLabel = computed(() => props.opening.wall === 'top' || props.opening.w
           suffix="mm"
           :step="50"
           :min="0"
-          :max="OPENING_LIMITS.maxSill"
-          @update:model-value="value => emit('update', { sill_mm: value ?? 0 })"
+          :max="LIMITS.opening_max_sill_mm"
+          @update:model-value="value => update({ sill_mm: value })"
         />
       </div>
       <p class="text-muted-foreground text-[11px] leading-snug">
@@ -140,7 +123,7 @@ const fromLabel = computed(() => props.opening.wall === 'top' || props.opening.w
           :options="DOOR_HINGE_OPTIONS"
           labels
           label="Lado da dobradiça"
-          @update:model-value="value => value && emit('update', { hinge: value })"
+          @update:model-value="value => value && update({ hinge: value })"
         />
       </PropertyField>
       <PropertyField label="Abre para" hint="Para dentro ocupa o piso deste cômodo; para fora, o do vizinho.">
@@ -150,7 +133,7 @@ const fromLabel = computed(() => props.opening.wall === 'top' || props.opening.w
           labels
           label="Sentido de abertura"
           data-testid="opening-swing"
-          @update:model-value="value => value && emit('update', { swing: value })"
+          @update:model-value="value => value && update({ swing: value })"
         />
       </PropertyField>
     </InspectorSection>

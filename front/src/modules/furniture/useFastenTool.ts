@@ -9,8 +9,9 @@ import { MaterialSpec } from '@/domain/material'
 import { ownBox, partBox, PartSolid } from '@/engine'
 import { isTilted, toOwnFrame } from '@/engine/rotation'
 import { boundsOf } from '@/engine/solid'
-import { uid } from '@/lib/format'
+import { formatDecimal, uid } from '@/lib/format'
 import { mm, toMm } from '@/three/units'
+import { clamp, round } from '@/lib/numbers'
 
 /** What the next click puts on a part. */
 export interface FastenerChoice {
@@ -81,7 +82,7 @@ export function snapSpot(spot: Spot, parts: FurniturePart[], kind: PartFastenerK
     const nearest = targets.reduce((best, t) => (Math.abs(t - value) < Math.abs(best - value) ? t : best))
     const snapped = Math.abs(nearest - value) <= SNAP_MM ? nearest : Math.round(value / GRID_MM) * GRID_MM
 
-    return Math.round(Math.min(Math.max(snapped, 0), size[axis]) * 10) / 10
+    return round(clamp(snapped, 0, size[axis]))
   }
 
   return { ...spot, u_mm: pull(spot.u_mm, axes[0]), v_mm: pull(spot.v_mm, axes[1]) }
@@ -167,8 +168,8 @@ export function useFastenTool(options: {
   function describe(spot: Spot): string {
     const size = sizeOf(spot.part)
     const [u, v] = faceAxes(spot.face)
-    const edge = (value: number, axis: 0 | 1 | 2) => Math.round(Math.min(value, size[axis] - value) * 10) / 10
-    return `${edge(spot.u_mm, u).toLocaleString('pt-BR')} × ${edge(spot.v_mm, v).toLocaleString('pt-BR')} mm das bordas`
+    const edge = (value: number, axis: 0 | 1 | 2) => round(Math.min(value, size[axis] - value))
+    return `${formatDecimal(edge(spot.u_mm, u))} × ${formatDecimal(edge(spot.v_mm, v))} mm das bordas`
   }
 
   function show(event: PointerEvent, spot: ReturnType<typeof spotAt>, from: PartFastener | null = null) {

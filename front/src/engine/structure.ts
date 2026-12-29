@@ -1,7 +1,8 @@
 import type { FurniturePart } from '@/types'
 import type { Context } from './context'
 import type { Axis, Box, Check, Joint } from './types'
-import { centerOfMass, fmt, GRAVITY, roleOf } from './context'
+import { formatNumber } from '@/lib/format'
+import { centerOfMass, GRAVITY, roleOf } from './context'
 import { CONTACT_TOLERANCE_MM, extent, facingAxis, ownBox, thickness, thicknessAxis } from './geometry'
 import { isTilted, ownDirection } from './rotation'
 
@@ -192,7 +193,7 @@ function beam(ctx: Context, part: FurniturePart, box: Box, supports: Support[], 
   }
   const deflection = sag(h, length)
   const limit = length / SAG_LIMIT
-  const metric = `flecha ~${fmt(deflection, 1)} mm (limite ${fmt(limit, 1)} mm)`
+  const metric = `flecha ~${formatNumber(deflection, 1)} mm (limite ${formatNumber(limit, 1)} mm)`
   const load = LOAD_LABELS[ctx.input.load_profile]
   const backed = supports.some(s => s.other?.role === 'back')
 
@@ -204,11 +205,11 @@ function beam(ctx: Context, part: FurniturePart, box: Box, supports: Support[], 
       level: 'warning',
       code: 'sag',
       title: 'Vai envergar com o tempo',
-      message: `"${part.name}" (vão de ${fmt(length)} mm em ${props.label} ${fmt(h)} mm, carga ${load}) deve envergar ~${fmt(deflection, 1)} mm com o tempo${backed ? ' (o cálculo ignora a ajuda do fundo pregado, então é conservador)' : ''}.`,
+      message: `"${part.name}" (vão de ${formatNumber(length)} mm em ${props.label} ${formatNumber(h)} mm, carga ${load}) deve envergar ~${formatNumber(deflection, 1)} mm com o tempo${backed ? ' (o cálculo ignora a ajuda do fundo pregado, então é conservador)' : ''}.`,
       metric,
       hint: [
         thicker ? `use ${thicker} mm` : null,
-        `reduza o vão para ~${fmt(maxSpan)} mm`,
+        `reduza o vão para ~${formatNumber(maxSpan)} mm`,
         'ou cole uma testeira (reforço) de 40 mm na frente',
       ].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) + '.',
       part_uids: [part.uid],
@@ -220,7 +221,7 @@ function beam(ctx: Context, part: FurniturePart, box: Box, supports: Support[], 
       level: 'info',
       code: 'sag',
       title: 'Flecha dentro do limite',
-      message: `"${part.name}": vão de ${fmt(length)} mm com carga ${load}.`,
+      message: `"${part.name}": vão de ${formatNumber(length)} mm com carga ${load}.`,
       metric,
       part_uids: [part.uid],
     })
@@ -235,8 +236,8 @@ function beam(ctx: Context, part: FurniturePart, box: Box, supports: Support[], 
       level: 'error',
       code: 'bending',
       title: 'Pode quebrar',
-      message: `"${part.name}" fica com tensão de ${fmt(stress, 1)} MPa; o seguro para ${props.label} é ~${fmt(allowed, 1)} MPa.`,
-      metric: `${fmt(stress, 1)} MPa / ${fmt(allowed, 1)} MPa`,
+      message: `"${part.name}" fica com tensão de ${formatNumber(stress, 1)} MPa; o seguro para ${props.label} é ~${formatNumber(allowed, 1)} MPa.`,
+      metric: `${formatNumber(stress, 1)} MPa / ${formatNumber(allowed, 1)} MPa`,
       hint: 'Aumente a espessura, reduza o vão ou adicione um apoio no meio.',
       part_uids: [part.uid],
     })
@@ -272,8 +273,8 @@ function fastenerLoad(ctx: Context, part: FurniturePart, s: Support, force: numb
     level: 'error',
     code: 'joint_load',
     title: 'Fixação sobrecarregada',
-    message: `Os ${count} itens que prendem "${part.name}" em "${s.other?.name}" levam ~${fmt(perFastener / GRAVITY, 1)} kgf cada; o limite estimado é ${fmt(limit / GRAVITY, 1)} kgf.`,
-    metric: `${fmt(perFastener / GRAVITY, 1)} kgf / ${fmt(limit / GRAVITY, 1)} kgf`,
+    message: `Os ${count} itens que prendem "${part.name}" em "${s.other?.name}" levam ~${formatNumber(perFastener / GRAVITY, 1)} kgf cada; o limite estimado é ${formatNumber(limit / GRAVITY, 1)} kgf.`,
+    metric: `${formatNumber(perFastener / GRAVITY, 1)} kgf / ${formatNumber(limit / GRAVITY, 1)} kgf`,
     hint: 'Apoie a peça por baixo (sarrafo, travessa) ou use mais fixações com cola.',
     part_uids: [part.uid],
   }
@@ -308,8 +309,8 @@ function cantilever(ctx: Context, part: FurniturePart, box: Box, s: Support): Ch
       level: 'info',
       code: 'cantilever',
       title: 'Balanço dentro do limite',
-      message: `"${part.name}" fica em balanço (${fmt(length)} mm) presa só em "${s.other?.name}".`,
-      metric: `arrancamento ${fmt(pull / GRAVITY)} kgf / ${fmt(capacity / GRAVITY)} kgf`,
+      message: `"${part.name}" fica em balanço (${formatNumber(length)} mm) presa só em "${s.other?.name}".`,
+      metric: `arrancamento ${formatNumber(pull / GRAVITY)} kgf / ${formatNumber(capacity / GRAVITY)} kgf`,
       part_uids: [part.uid],
     }]
   }
@@ -319,8 +320,8 @@ function cantilever(ctx: Context, part: FurniturePart, box: Box, s: Support): Ch
     level: 'error',
     code: 'cantilever',
     title: 'Peça em balanço vai soltar',
-    message: `"${part.name}" fica em balanço (${fmt(length)} mm) presa só pela borda em "${s.other?.name}". Com ~${fmt(kg)} kg em cima, os ${count} parafusos seriam arrancados com ~${fmt(pull / GRAVITY)} kgf no total (aguentam ~${fmt(capacity / GRAVITY)} kgf).`,
-    metric: `${fmt(pull / GRAVITY)} kgf / ${fmt(capacity / GRAVITY)} kgf`,
+    message: `"${part.name}" fica em balanço (${formatNumber(length)} mm) presa só pela borda em "${s.other?.name}". Com ~${formatNumber(kg)} kg em cima, os ${count} parafusos seriam arrancados com ~${formatNumber(pull / GRAVITY)} kgf no total (aguentam ~${formatNumber(capacity / GRAVITY)} kgf).`,
+    metric: `${formatNumber(pull / GRAVITY)} kgf / ${formatNumber(capacity / GRAVITY)} kgf`,
     hint: 'Use suporte invisível (barra roscada), mãos-francesas por baixo, ou apoie a peça em laterais.',
     part_uids: [part.uid],
   }]
@@ -350,8 +351,8 @@ export function checkTipping(ctx: Context): Check[] {
       level: 'error',
       code: 'tipping',
       title: 'Tomba com um empurrão',
-      message: `Um empurrão de ~${fmt(PUSH_N / GRAVITY)} kgf no topo já tomba o móvel para a frente (${fmt(kg)} kg, ${fmt(height)} mm de altura).`,
-      metric: `fator de segurança ${fmt(restoring / push, 2)} (mínimo 1)`,
+      message: `Um empurrão de ~${formatNumber(PUSH_N / GRAVITY)} kgf no topo já tomba o móvel para a frente (${formatNumber(kg)} kg, ${formatNumber(height)} mm de altura).`,
+      metric: `fator de segurança ${formatNumber(restoring / push, 2)} (mínimo 1)`,
       hint: 'Fixe na parede ("Chão + parede") ou aumente a profundidade da base.',
       part_uids: [],
     })
@@ -367,8 +368,8 @@ export function checkTipping(ctx: Context): Check[] {
         level: 'warning',
         code: 'tipping',
         title: 'Tomba com peso na frente',
-        message: `Com ${reach.what} aberta e ~${fmt(CHILD_N / GRAVITY)} kg apoiados na ponta (ex.: uma criança), o móvel tomba.`,
-        metric: `fator de segurança ${fmt(restoring / overturn, 2)} (mínimo 1)`,
+        message: `Com ${reach.what} aberta e ~${formatNumber(CHILD_N / GRAVITY)} kg apoiados na ponta (ex.: uma criança), o móvel tomba.`,
+        metric: `fator de segurança ${formatNumber(restoring / overturn, 2)} (mínimo 1)`,
         hint: 'Fixe na parede com dispositivo anti-tombamento ("Chão + parede").',
         part_uids: [],
       })
@@ -384,8 +385,8 @@ export function checkTipping(ctx: Context): Check[] {
       level: 'warning',
       code: 'anti_tip',
       title: 'Prenda na parede',
-      message: `Com ${fmt(height)} mm de altura, o recomendado é prender o móvel na parede (anti-tombamento), mesmo estável no cálculo.`,
-      metric: `fator de segurança ${fmt(restoring / push, 2)}`,
+      message: `Com ${formatNumber(height)} mm de altura, o recomendado é prender o móvel na parede (anti-tombamento), mesmo estável no cálculo.`,
+      metric: `fator de segurança ${formatNumber(restoring / push, 2)}`,
       hint: 'Mude a fixação para "Chão + parede" para prever as cantoneiras.',
       part_uids: [],
     })
@@ -397,7 +398,7 @@ export function checkTipping(ctx: Context): Check[] {
       code: 'tipping',
       title: 'Estável no chão',
       message: reach
-        ? `Não tomba com ~${fmt(CHILD_N / GRAVITY)} kg apoiados na ponta de ${reach.what} aberta.`
+        ? `Não tomba com ~${formatNumber(CHILD_N / GRAVITY)} kg apoiados na ponta de ${reach.what} aberta.`
         : 'Baixo e sem portas ou gavetas: sem risco relevante de tombar.',
       part_uids: [],
     })

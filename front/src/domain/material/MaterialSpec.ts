@@ -1,18 +1,12 @@
 import type { CrossSection } from './sections'
 import type { FamilyGroup, FamilyProps } from '@/domain/standards'
 import type { Material, MaterialFamily, MaterialKind, SectionShape } from '@/types'
+import { formatDecimal } from '@/lib/format'
 import { Standards } from '@/domain/standards'
 import { sectionFor, SolidRectangle } from './sections'
-
-export interface SheetStock {
-  length: number
-  width: number
-}
+import { RULES } from '@/engine/rules'
 
 const CUTTABLE: MaterialKind[] = ['sheet', 'lumber', 'tube', 'profile']
-
-/** Thinner sheets are for backs and drawer bottoms. */
-const THIN_SHEET_MM = 8
 
 /**
  * What the app knows about a registered material beyond its raw fields: its
@@ -79,7 +73,7 @@ export class MaterialSpec {
 
   /** Panels the sides, doors and shelves of a cabinet can be made of. */
   get suitsCarcass(): boolean {
-    return this.isCuttable && !this.isBar && !this.isGlass && !this.isMetal && (this.material?.thickness_mm ?? THIN_SHEET_MM * 2) > THIN_SHEET_MM
+    return this.isCuttable && !this.isBar && !this.isGlass && !this.isMetal && (this.material?.thickness_mm ?? RULES.thin_sheet_mm * 2) > RULES.thin_sheet_mm
   }
 
   /** Sold as bars and cut to length: tubes and profiles. */
@@ -106,15 +100,6 @@ export class MaterialSpec {
     return this.isBar ? this.material?.length_mm ?? null : null
   }
 
-  /** Size of one stock sheet or board, longest side first. */
-  get sheetStock(): SheetStock | null {
-    const m = this.material
-    if (this.isBar || !m?.length_mm || !m.width_mm)
-      return null
-
-    return { length: Math.max(m.length_mm, m.width_mm), width: Math.min(m.length_mm, m.width_mm) }
-  }
-
   /** The bar's own section as sold (width across, height up). */
   get stockSection(): CrossSection | null {
     const shape = this.sectionShape
@@ -131,7 +116,7 @@ export class MaterialSpec {
     if (!m)
       return ''
 
-    const n = (v: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(v)
+    const n = (value: number) => formatDecimal(value, 2)
 
     if (this.isBar && m.width_mm) {
       const across = this.sectionShape === 'round' ? `Ø ${n(m.width_mm)}` : `${n(m.width_mm)} × ${n(m.section_height_mm ?? m.width_mm)}`

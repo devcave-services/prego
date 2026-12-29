@@ -8,7 +8,6 @@ import MaterialPicker from '@/modules/furniture/components/MaterialPicker.vue'
 const props = defineProps<{
   parts: FurniturePart[]
   materials: Material[]
-  currency: string
 }>()
 
 const emit = defineEmits<{ swap: [from: number, to: number] }>()
@@ -26,7 +25,6 @@ const used = computed(() => {
     <MaterialPicker
       :model-value="id"
       :materials="materials"
-      :currency="currency"
       title="Trocar o material"
       description="A espessura ou a seção muda junto, e as peças vizinhas acompanham para nada ficar solto nem por cima."
       @update:model-value="value => value !== null && emit('swap', id, value)"

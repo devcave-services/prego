@@ -1,15 +1,15 @@
 import type { Context } from '../context'
 import type { Contact } from '../geometry'
-import type { Axis, FastenerLine, FastenerMarker, Joint, Vec3 } from '../types'
+import type { Axis, FastenerMarker, Joint, Vec3 } from '../types'
 import type { JoinMethod, JointOverride } from '@/types'
+import { formatNumber } from '@/lib/format'
 import { jointKey } from '@/domain/furniture'
 import { edgeAxis } from '../doors'
-import { fmt } from '../context'
 import { AXES, extent, ownBox, spread, spreadCount, thickness } from '../geometry'
 import { isTilted, ownDirection } from '../rotation'
 import { along, boundsOf, cross, dot, PartSolid } from '../solid'
-import { boltLine, bracketLine, dowelLine, nutLine, screwLine, weldLine } from './hardwareLines'
-import { joint } from './JointSite'
+import { bracketFixings, bracketLine, dowelDiameter, dowelLine, pilotHole, screwLine, weldLine } from './hardwareLines'
+import { canWeld, joint } from './JointSite'
 
 type MiterMethod = Extract<JoinMethod, 'screws' | 'dowels' | 'brackets' | 'weld' | 'glue' | 'none'>
 type Design = Pick<Joint, 'method' | 'structural'> & Partial<Joint>
@@ -72,7 +72,7 @@ export class MiterDesigner {
     if (a.isGlass || b.isGlass)
       return ['glue', 'none']
     if (a.isMetal && b.isMetal)
-      return [...(a.family === b.family && a.family !== 'aluminum' ? ['weld' as const] : []), 'brackets', 'glue', 'none']
+      return [...(canWeld(a, b) ? ['weld' as const] : []), 'brackets', 'glue', 'none']
     if (a.isMetal || b.isMetal)
       return ['brackets', 'glue', 'none']
 
@@ -116,7 +116,7 @@ export class MiterDesigner {
       fastener: weldLine(markers.length),
       markers,
       notes: [
-        `Solda em volta do ${this.leaning ? 'encontro' : 'corte em ângulo'}, ~${fmt(total / 10)} cm. Ponteie, confira o ${this.leaning ? 'ângulo' : 'esquadro'} e só então solde.`,
+        `Solda em volta do ${this.leaning ? 'encontro' : 'corte em ângulo'}, ~${formatNumber(total / 10)} cm. Ponteie, confira o ${this.leaning ? 'ângulo' : 'esquadro'} e só então solde.`,
         'Esmerilhe a face aparente e pinte (fundo anticorrosivo).',
       ],
     }
@@ -148,10 +148,10 @@ export class MiterDesigner {
       markers,
       notes: [
         this.leaning
-          ? `Cole e parafuse por "${from.name}" para dentro de "${into.name}", com furo-guia Ø ${fmt(Math.round(diameter * 0.7 * 2) / 2, 1)} mm.`
-          : `Cole o corte e parafuse pela lateral de fora de "${from.name}" para dentro de "${into.name}", com furo-guia Ø ${fmt(Math.round(diameter * 0.7 * 2) / 2, 1)} mm.`,
+          ? `Cole e parafuse por "${from.name}" para dentro de "${into.name}", com furo-guia ${pilotHole(diameter)}.`
+          : `Cole o corte e parafuse pela lateral de fora de "${from.name}" para dentro de "${into.name}", com furo-guia ${pilotHole(diameter)}.`,
         `Prenda com sargento${this.leaning ? '' : ' de canto'}: em ângulo, as peças escorregam ao apertar.`,
-        ...(outside ? [`O parafuso de ${fmt(length)} mm atravessa "${into.name}".`] : auto.short ? [`Só cabe parafuso de ${fmt(length)} mm.`] : []),
+        ...(outside ? [`O parafuso de ${formatNumber(length)} mm atravessa "${into.name}".`] : auto.short ? [`Só cabe parafuso de ${formatNumber(length)} mm.`] : []),
       ],
     }
   }
@@ -164,7 +164,7 @@ export class MiterDesigner {
     const ahead = middle ? this.solids[1].crossing(middle, normal) : null
     const room = Math.max(0, Math.min(back?.[1] ?? 0, ahead?.[1] ?? 0) - 3)
     const thinnest = Math.min(...[this.contact.a, this.contact.b].map(p => thickness(ownBox(p))))
-    const diameter = this.override?.diameter_mm ?? (thinnest >= 15 ? 8 : 6)
+    const diameter = this.override?.diameter_mm ?? dowelDiameter(thinnest)
     const length = this.override?.length_mm ?? Math.max(10, Math.min(30, Math.floor((room * 2) / 5) * 5))
     const tight = room * 2 < length || length < 20
 
@@ -176,7 +176,7 @@ export class MiterDesigner {
       markers: centres.map(c => ({ kind: 'dowel', radius: diameter / 2, head: along(c, normal, -length / 2), tip: along(c, normal, length / 2) })),
       notes: [
         `Cavilhas com cola, furadas no esquadro com a face ${this.leaning ? 'em que as peças encostam' : 'do corte'}.`,
-        ...(tight ? [`Cabem só ~${fmt(room * 2)} mm de cavilha ${this.leaning ? 'ali' : 'no corte'}: prefira parafusos ou cantoneiras por dentro.`] : []),
+        ...(tight ? [`Cabem só ~${formatNumber(room * 2)} mm de cavilha ${this.leaning ? 'ali' : 'no corte'}: prefira parafusos ou cantoneiras por dentro.`] : []),
       ],
     }
   }
@@ -185,17 +185,12 @@ export class MiterDesigner {
     const metal = this.specs.filter(s => s.isMetal).length
     const centres = this.centres(400, 50)
     const n = centres.length
-    const extras: FastenerLine[] = metal === 2
-      ? [boltLine(6, 20, n * 2), nutLine(6, n * 2)]
-      : metal
-        ? [boltLine(6, 20, n), nutLine(6, n), screwLine(4, 20, n)]
-        : [screwLine(3.5, 16, n * 2)]
 
     return {
       method: 'brackets',
       structural: true,
       fastener: metal ? bracketLine(40, n, true) : bracketLine(20, n),
-      extras,
+      extras: bracketFixings(metal, n),
       markers: centres.map(c => ({ kind: 'bracket', radius: 3, head: along(c, this.miter.normal, -10), tip: along(c, this.miter.normal, 10) })),
       notes: [this.leaning ? 'Cantoneira dobrada no ângulo do encontro, presa nas duas peças.' : 'Cantoneira por dentro do canto, presa nas duas peças.'],
     }
@@ -262,6 +257,7 @@ export class MiterDesigner {
       return along(at, normal, dot(normal, along(corners[0]!, at, -1)))
     })
   }
+
   private centresAlongside(spacing: number, edge: number): Vec3[] {
     const { corners, normal } = this.miter
     const sides = corners.map((from, i) => along(corners[(i + 1) % corners.length]!, from, -1))

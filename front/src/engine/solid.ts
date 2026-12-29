@@ -3,6 +3,7 @@ import type { Axis, Box, Check, Vec3 } from './types'
 import { edgeAxis } from './doors'
 import { AXES, center, extent, ownBox } from './geometry'
 import { isTilted, matrixOf, turn } from './rotation'
+import { LIMITS } from './rules'
 
 /** The part lies where `normal · p ≤ offset`. */
 export interface Plane {
@@ -35,7 +36,7 @@ export function wantedDepth(box: Box, cut: PartCut): number {
 /** The steepest angle that still fits on this end, in degrees. */
 export function steepestAngle(box: Box, cut: Pick<PartCut, 'end' | 'long_side'>): number {
   const { end, long } = sides({ ...cut, angle_deg: 0 })
-  return Math.min(80, (Math.atan2(extent(box, end.axis), extent(box, long.axis)) * 180) / Math.PI)
+  return Math.min(LIMITS.cut_max_deg, (Math.atan2(extent(box, end.axis), extent(box, long.axis)) * 180) / Math.PI)
 }
 
 /**

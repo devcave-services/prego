@@ -2,7 +2,8 @@
 import type { BillOfMaterials } from '@/domain/production'
 import CutPlanView from '@/components/production/CutPlanView.vue'
 import ProductionBom from '@/components/production/ProductionBom.vue'
-import { formatCurrency, formatDims } from '@/lib/format'
+import { useMoney } from '@/composables/useMoney'
+import { formatDims } from '@/lib/format'
 
 /**
  * The printable report (Imprimir / PDF): rendered straight under <body> only
@@ -10,12 +11,13 @@ import { formatCurrency, formatDims } from '@/lib/format'
  */
 defineProps<{
   bom: BillOfMaterials
-  currency: string
   name: string
   size?: { width_mm: number, height_mm: number, depth_mm: number }
   furniture?: Array<{ name: string, quantity: number }>
   date: Date
 }>()
+
+const { money } = useMoney()
 </script>
 
 <template>
@@ -24,7 +26,7 @@ defineProps<{
       <header class="mb-6 flex items-end justify-between gap-4 border-b pb-3">
         <div>
           <p class="text-muted-foreground text-xs">
-            Martello · BOM e plano de corte
+            Martellus · BOM e plano de corte
           </p>
           <h1 class="text-xl font-semibold">
             {{ name || 'Sem nome' }}
@@ -43,7 +45,7 @@ defineProps<{
             {{ date.toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' }) }}
           </p>
           <p class="text-base font-semibold">
-            {{ formatCurrency(bom.total, currency) }}
+            {{ money(bom.total) }}
           </p>
         </div>
       </header>
@@ -51,7 +53,7 @@ defineProps<{
       <h2 class="mb-3 text-base font-semibold">
         Lista de materiais
       </h2>
-      <ProductionBom :bom="bom" :currency="currency" :several="Boolean(furniture)" print />
+      <ProductionBom :bom="bom" :several="Boolean(furniture)" print />
 
       <h2 class="mt-8 mb-3 text-base font-semibold break-before-page">
         Plano de corte

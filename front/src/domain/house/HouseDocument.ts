@@ -2,19 +2,16 @@ import type { FloorPlan } from './FloorPlan'
 import type { FreeWall, Furniture, HouseInput, HouseLight, Opening, OpeningKind, Placement, Room, WallSide } from '@/types'
 import { uid } from '@/lib/format'
 import { normalizeAngle } from './geometry'
-import { isFlush, LIGHT_LIMITS } from './Lighting'
+import { DEFAULT_CEILING_MM, isFlush } from './Lighting'
 import { WALL_THICKNESS_MM } from './Wall'
+import { clamp } from '@/lib/numbers'
+import { LIMITS } from '@/engine/rules'
 
 const OPENING_DEFAULTS: Record<OpeningKind, Pick<Opening, 'width_mm' | 'height_mm' | 'sill_mm'>> = {
   door: { width_mm: 800, height_mm: 2100, sill_mm: 0 },
   window: { width_mm: 1200, height_mm: 1200, sill_mm: 1000 },
   passage: { width_mm: 1000, height_mm: 2100, sill_mm: 0 },
 }
-
-export const DEFAULT_CEILING_MM = 2700
-
-/** What the API accepts for a door, window or passage (mm). */
-export const OPENING_LIMITS = { minSize: 200, maxWidth: 6000, maxHeight: 3500, maxSill: 3000 } as const
 
 /**
  * The editing operations on one house draft, changing it in place and keeping
@@ -80,10 +77,10 @@ export class HouseDocument {
 
     Object.assign(light, patch)
     light.rotation_deg = normalizeAngle(light.rotation_deg)
-    light.height_mm = clamp(light.height_mm, 0, LIGHT_LIMITS.maxHeight)
-    light.length_mm = clamp(light.length_mm, LIGHT_LIMITS.minLength, LIGHT_LIMITS.maxLength)
-    light.lumens = clamp(light.lumens, LIGHT_LIMITS.minLumens, LIGHT_LIMITS.maxLumens)
-    light.kelvin = clamp(light.kelvin, LIGHT_LIMITS.minKelvin, LIGHT_LIMITS.maxKelvin)
+    light.height_mm = clamp(light.height_mm, 0, LIMITS.light_max_height_mm)
+    light.length_mm = clamp(light.length_mm, LIMITS.light_min_length_mm, LIMITS.light_max_length_mm)
+    light.lumens = clamp(light.lumens, LIMITS.light_min_lumens, LIMITS.light_max_lumens)
+    light.kelvin = clamp(light.kelvin, LIMITS.light_min_kelvin, LIMITS.light_max_kelvin)
   }
 
   duplicateLight(lightUid: string, offsetMm = 500): HouseLight | null {
@@ -214,7 +211,7 @@ export class HouseDocument {
   /** Places a furniture in the middle of the room (wall-mounted ones at a comfortable height). */
   addPlacement(furniture: Pick<Furniture, 'id' | 'height_mm' | 'mounting'>, room: Room | undefined): Placement {
     const wallMounted = furniture.mounting === 'wall'
-    const ceiling = room?.height_mm ?? 2700
+    const ceiling = room?.height_mm ?? DEFAULT_CEILING_MM
     const placement: Placement = {
       uid: uid(),
       furniture_id: furniture.id,
@@ -236,7 +233,7 @@ export class HouseDocument {
 
     Object.assign(placement, patch)
     placement.rotation_deg = normalizeAngle(placement.rotation_deg)
-    placement.elevation_mm = Math.min(Math.max(placement.elevation_mm, 0), 3000)
+    placement.elevation_mm = clamp(placement.elevation_mm, 0, LIMITS.furniture_max_elevation_mm)
   }
 
   /** A copy of the placement beside it (it can then be dragged into place). */
@@ -282,21 +279,17 @@ export function wallLength(room: Room, side: WallSide): number {
 /** An opening kept on its wall (between the corner walls) and under the ceiling. */
 export function fitOpening(room: Room, opening: Opening): Opening {
   const length = wallLength(room, opening.wall)
-  const usable = Math.max(length - 2 * WALL_THICKNESS_MM, OPENING_LIMITS.minSize)
-  const width = clamp(opening.width_mm, OPENING_LIMITS.minSize, Math.min(usable, OPENING_LIMITS.maxWidth))
-  const offset = Math.min(Math.max(opening.offset_mm, WALL_THICKNESS_MM), length - WALL_THICKNESS_MM - width)
-  const sill = opening.kind === 'window' ? clamp(opening.sill_mm, 0, Math.min(room.height_mm - OPENING_LIMITS.minSize, OPENING_LIMITS.maxSill)) : 0
-  const height = clamp(opening.height_mm, OPENING_LIMITS.minSize, Math.min(room.height_mm - sill, OPENING_LIMITS.maxHeight))
+  const usable = Math.max(length - 2 * WALL_THICKNESS_MM, LIMITS.opening_min_mm)
+  const width = clamp(opening.width_mm, LIMITS.opening_min_mm, Math.min(usable, LIMITS.opening_max_width_mm))
+  const offset = clamp(opening.offset_mm, WALL_THICKNESS_MM, length - WALL_THICKNESS_MM - width)
+  const sill = opening.kind === 'window' ? clamp(opening.sill_mm, 0, Math.min(room.height_mm - LIMITS.opening_min_mm, LIMITS.opening_max_sill_mm)) : 0
+  const height = clamp(opening.height_mm, LIMITS.opening_min_mm, Math.min(room.height_mm - sill, LIMITS.opening_max_height_mm))
 
   return { ...opening, offset_mm: Math.round(offset), width_mm: Math.round(width), sill_mm: Math.round(sill), height_mm: Math.round(height) }
 }
 
 const contains = (room: Room, at: { x_mm: number, z_mm: number }) =>
   at.x_mm >= room.x_mm && at.x_mm <= room.x_mm + room.width_mm && at.z_mm >= room.z_mm && at.z_mm <= room.z_mm + room.depth_mm
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max)
-}
 
 /** Stretches of a wall with no opening yet (offsets from the wall's start). */
 function freeStretches(room: Room, side: WallSide, min = 600): Array<{ from: number, to: number }> {

@@ -1,12 +1,15 @@
 import type { SceneModel, SceneObject } from '@/types'
 import { uid } from '@/lib/format'
 import { normalizeAngle } from '../house/geometry'
+import { clamp, round } from '@/lib/numbers'
+import { LIMITS } from '@/engine/rules'
 
 /** What the API accepts for an object (mm). */
-export const OBJECT_LIMITS = { minSize: 1, maxSize: 20000, maxHeight: 10000 } as const
+export const OBJECT_LIMITS = { minSize: 1, maxSize: 20000, maxHeight: LIMITS.object_max_elevation_mm } as const
 
 const SIZES = ['width_mm', 'height_mm', 'depth_mm'] as const
 export type ObjectSize = typeof SIZES[number]
+export type ObjectPatch = Partial<Omit<SceneObject, 'uid' | 'model_id'>>
 type Point = Pick<SceneObject, 'x_mm' | 'y_mm' | 'z_mm'>
 
 /** The sizes multiplied by `factor`, or by the closest one that keeps all three within the limits. */
@@ -14,8 +17,8 @@ export function scaled<T extends Pick<SceneObject, ObjectSize>>(object: T, facto
   const sizes = SIZES.map(key => object[key])
   const smallest = OBJECT_LIMITS.minSize / Math.min(...sizes)
   const biggest = OBJECT_LIMITS.maxSize / Math.max(...sizes)
-  const allowed = Math.min(Math.max(factor, smallest), biggest)
-  const [width_mm, height_mm, depth_mm] = sizes.map(size => Math.round(size * allowed * 10) / 10) as [number, number, number]
+  const allowed = clamp(factor, smallest, biggest)
+  const [width_mm, height_mm, depth_mm] = sizes.map(size => round(size * allowed)) as [number, number, number]
 
   return { width_mm, height_mm, depth_mm }
 }
@@ -36,14 +39,14 @@ export class SceneObjects {
     return this.push({ uid: uid(), model_id: model.id, name: model.name, ...at, rotation_deg: 0, width_mm: model.width_mm, height_mm: model.height_mm, depth_mm: model.depth_mm })
   }
 
-  update(objectUid: string, patch: Partial<Omit<SceneObject, 'uid' | 'model_id'>>): void {
+  update(objectUid: string, patch: ObjectPatch): void {
     const object = this.find(objectUid)
     if (!object)
       return
 
     Object.assign(object, patch)
     object.rotation_deg = normalizeAngle(object.rotation_deg)
-    object.y_mm = Math.min(Math.max(object.y_mm, 0), OBJECT_LIMITS.maxHeight)
+    object.y_mm = clamp(object.y_mm, 0, OBJECT_LIMITS.maxHeight)
   }
 
   /** Sets one size; the other two follow, so the model keeps its proportions. */

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { HardwareKind, HardwareSpec, HardwareSpecInput, HardwareUse } from '@/types'
-import { ref, shallowRef } from 'vue'
 import { api } from '@/api'
 import OptionPicker from '@/components/editor/OptionPicker.vue'
 import LoadGate from '@/components/LoadGate.vue'
@@ -16,9 +15,9 @@ import EditorDialog from './EditorDialog.vue'
 import SharedList from './SharedList.vue'
 
 /** Sizes of hardware sold in shops, among which the analysis picks, and what each one holds. */
-const records = new SharedRecords<HardwareSpec, HardwareSpecInput>(api.shared.hardwareSpecs, loadStandards)
+const records = new SharedRecords<HardwareSpec, HardwareSpecInput>(api.shared.hardwareSpecs, blank, loadStandards)
 const loader = useLoader(records.load.bind(records))
-const { items, busy } = records
+const { items, busy, open, editing, draft } = records
 
 const USES: Record<HardwareUse, string> = {
   general: 'Uso geral',
@@ -39,23 +38,12 @@ const FIGURES: Array<{ key: Exclude<keyof HardwareSpecInput, 'kind' | 'use'>, la
   { key: 'capacity_kg', label: 'Peso que aguenta', suffix: 'kg' },
 ]
 
-const open = ref(false)
-/** Null while it's a new one. */
-const editing = shallowRef<HardwareSpec | null>(null)
-const draft = ref<HardwareSpecInput>(blank())
-
 function blank(): HardwareSpecInput {
   return { kind: 'screw', use: 'general', diameter_mm: null, length_mm: null, shear_n: null, tension_n: null, force_n: null, capacity_kg: null }
 }
 
 function inputOf({ id: _i, created_at: _c, updated_at: _u, ...input }: HardwareSpec): HardwareSpecInput {
   return input
-}
-
-function edit(spec: HardwareSpec | null, input: HardwareSpecInput) {
-  editing.value = spec
-  draft.value = input
-  open.value = true
 }
 
 function titleOf({ kind, diameter_mm, length_mm }: HardwareSpec): string {
@@ -69,11 +57,6 @@ function detailOf(spec: HardwareSpec): string {
 
   return [USES[spec.use], ...holds].join(' · ')
 }
-
-async function save() {
-  if (await records.save(editing.value, draft.value))
-    open.value = false
-}
 </script>
 
 <template>
@@ -84,9 +67,9 @@ async function save() {
       :detail-of="detailOf"
       add-label="Nova medida"
       :busy="busy"
-      @add="edit(null, blank())"
-      @edit="spec => edit(spec, inputOf(spec))"
-      @copy="spec => edit(null, inputOf(spec))"
+      @add="records.edit(null)"
+      @edit="spec => records.edit(spec, inputOf(spec))"
+      @copy="spec => records.edit(null, inputOf(spec))"
       @remove="spec => records.discard(spec)"
     >
       <template #icon="{ record }">
@@ -94,7 +77,7 @@ async function save() {
       </template>
     </SharedList>
 
-    <EditorDialog v-model:open="open" :title="editing ? `Editar ${titleOf(editing)}` : 'Nova medida de ferragem'" :can-save="!busy" @save="save">
+    <EditorDialog v-model:open="open" :title="editing ? `Editar ${titleOf(editing)}` : 'Nova medida de ferragem'" :can-save="!busy" @save="records.save()">
       <div class="grid gap-3 sm:grid-cols-2">
         <div class="grid gap-1.5">
           <Label class="text-muted-foreground text-xs">Ferragem</Label>

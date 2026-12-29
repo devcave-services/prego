@@ -18,6 +18,7 @@ pub mod part_templates;
 pub mod password_resets;
 pub mod received_invitations;
 mod recipes;
+mod references;
 pub mod registrations;
 pub mod room_types;
 pub mod sample_data;
@@ -29,6 +30,7 @@ pub mod standards;
 pub mod tenant;
 pub mod tenants;
 pub mod textures;
+mod uploads;
 
 use schemars::JsonSchema;
 use serde::Serialize;

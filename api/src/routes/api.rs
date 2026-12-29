@@ -2,7 +2,6 @@ use laravel::auth::Authenticate;
 use laravel::http::middleware::{CacheHeaders, LimitUploads, Throttle};
 use laravel::prelude::*;
 use laravel::routing::resource;
-use serde_json::json;
 
 use crate::http::guards::ApiTokens;
 use crate::http::handlers::{
@@ -14,8 +13,6 @@ use crate::http::handlers::{
 use crate::http::middleware::{admins_only, identify_member};
 
 pub fn routes(route: &mut Router) {
-    route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
-
     route.get("/mail", mail::show);
     route
         .post("/contact-messages", contact_messages::store)
@@ -51,7 +48,7 @@ pub fn routes(route: &mut Router) {
         .middleware(Authenticate::via::<ApiTokens>())
         .middleware(identify_member)
         .group(|route| {
-            resource!(tenant::{show, update, destroy}).single();
+            resource!(tenant::{update, destroy}).single();
             route.prefix("/tenant").group(|route| {
                 resource!(memberships::{index, update, destroy});
                 resource!(invitations::{index, destroy});

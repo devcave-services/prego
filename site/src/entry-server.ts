@@ -46,7 +46,7 @@ function head({ copy, locale, page }: Site, path: string): string {
     lines.push(
       data({
         '@type': 'SoftwareApplication',
-        'name': 'Martello',
+        'name': 'Martellus',
         'applicationCategory': 'DesignApplication',
         'operatingSystem': 'Web',
         // The application's own language, whatever the site's is...

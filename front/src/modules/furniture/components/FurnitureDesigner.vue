@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import type { LayoutHandle } from '@/modules/furniture/designer/DesignerView'
+import type { LayoutHandle } from '@/composables/EditorView'
 import type { DesignSubject } from '@/modules/furniture/designer/DesignSubject'
 import type { FurnitureInput } from '@/types'
 import EditorLayout from '@/components/editor/EditorLayout.vue'
-import { TooltipProvider } from '@/components/ui/tooltip'
 import { Designer, provideDesigner } from '@/modules/furniture/designer/Designer'
 import { useDesignerShortcuts } from '@/modules/furniture/designer/useDesignerShortcuts'
 import AssistantDock from './AssistantDock.vue'
@@ -32,21 +31,28 @@ useDesignerShortcuts(designer)
 </script>
 
 <template>
-  <TooltipProvider :delay-duration="300">
-    <div class="bg-background flex h-svh flex-col gap-2 p-2 pb-0">
+  <EditorLayout
+    id="furniture"
+    :ref="handle => { designer.view.layout.value = handle as LayoutHandle | null }"
+    :left-size="288"
+    shortcuts="1–4 vistas · G mover · E girar · S esticar · P fixar · R 90° · T testar · Ctrl+clique várias · Ctrl+C/V copiar e colar · Ctrl+D clonar"
+  >
+    <template #header>
       <DesignerHeader />
-      <EditorLayout id="furniture" :ref="handle => { designer.view.layout.value = handle as LayoutHandle | null }" :left-size="288">
-        <template #left>
-          <DesignerSidebar />
-        </template>
-        <DesignerCanvas />
-        <AssistantDock v-if="!subject.isModule" :furniture-id="furnitureId" />
-        <template #right>
-          <DesignerInspector />
-        </template>
-      </EditorLayout>
+    </template>
+    <template #left>
+      <DesignerSidebar />
+    </template>
+    <DesignerCanvas />
+    <AssistantDock v-if="!subject.isModule" :furniture-id="furnitureId" />
+    <template #right>
+      <DesignerInspector />
+    </template>
+    <template #status>
       <DesignerStatusBar />
-    </div>
-    <DesignerDialogs />
-  </TooltipProvider>
+    </template>
+    <template #dialogs>
+      <DesignerDialogs />
+    </template>
+  </EditorLayout>
 </template>

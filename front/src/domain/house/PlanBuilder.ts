@@ -3,8 +3,11 @@ import type { HouseDocument } from './HouseDocument'
 import type { FreeWall, Opening, OpeningKind, Room, WallSide } from '@/types'
 import { uid } from '@/lib/format'
 import { rectOf, rectsOverlap } from './geometry'
-import { DEFAULT_CEILING_MM, fitOpening, OPENING_LIMITS } from './HouseDocument'
+import { fitOpening } from './HouseDocument'
+import { DEFAULT_CEILING_MM } from './Lighting'
 import { LooseWall, WALL_THICKNESS_MM, Wall } from './Wall'
+import { clamp } from '@/lib/numbers'
+import { LIMITS } from '@/engine/rules'
 
 export const MIN_ROOM_MM = 500
 const MIN_WALL_MM = 100
@@ -135,7 +138,7 @@ export class PlanBuilder {
     const from = Math.max(wall.start, neighbour?.start ?? -Infinity) + WALL_THICKNESS_MM
     const to = Math.min(wall.end, neighbour?.end ?? Infinity) - WALL_THICKNESS_MM
 
-    return to - from >= OPENING_LIMITS.minSize ? { wall, from, to } : null
+    return to - from >= LIMITS.opening_min_mm ? { wall, from, to } : null
   }
 
   /** The opening at a spot, declared by this room or by the one behind the wall. */
@@ -191,7 +194,7 @@ export class PlanBuilder {
 
     const lower = Math.max(...moving.filter(w => w.sign < 0).map(w => farLine(w) + MIN_ROOM_MM), -Infinity)
     const upper = Math.min(...moving.filter(w => w.sign > 0).map(w => farLine(w) - MIN_ROOM_MM), Infinity)
-    const target = Math.round(Math.min(Math.max(line, lower), upper))
+    const target = Math.round(clamp(line, lower, upper))
 
     const moved = new Map(moving.map(w => [w.room.uid, withLine(rectOfRoom(w.room), w.side, target)]))
     const rects = this.doc.data.rooms.map(r => moved.get(r.uid) ?? rectOfRoom(r))
@@ -330,9 +333,9 @@ export class PlanBuilder {
       })
     }
 
-    const count = Math.ceil((to - from) / OPENING_LIMITS.maxWidth)
+    const count = Math.ceil((to - from) / LIMITS.opening_max_width_mm)
     const step = (to - from) / count
-    if (step < OPENING_LIMITS.minSize)
+    if (step < LIMITS.opening_min_mm)
       return
     for (let i = 0; i < count; i++) {
       wall.room.openings.push(fitOpening(wall.room, {

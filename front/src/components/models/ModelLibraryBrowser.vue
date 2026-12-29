@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { LibraryModel, SceneModel } from '@/types'
-import { Box, Check, Loader2, Search } from '@lucide/vue'
+import { Box, Check, Loader2 } from '@lucide/vue'
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
 import { api, ApiError } from '@/api'
+import SearchField from '@/components/SearchField.vue'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { LIBRARY_GROUPS, searchLibrary } from '@/domain/scene'
 import { formatDims } from '@/lib/format'
 import { useSceneModelsStore } from '@/stores'
@@ -71,10 +71,7 @@ async function choose(model: LibraryModel) {
 
 <template>
   <div class="grid gap-4">
-    <div class="relative">
-      <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-      <Input v-model="query" placeholder="Buscar: poltrona, vaso, luminária…" class="pl-8" data-testid="library-search" @update:model-value="limit = PAGE" />
-    </div>
+    <SearchField v-model="query" placeholder="Buscar: poltrona, vaso, luminária…" aria-label="Buscar modelo" data-testid="library-search" @update:model-value="limit = PAGE" />
     <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Categoria">
       <Button size="xs" type="button" :variant="group === null ? 'selected' : 'outline'" role="radio" :aria-checked="group === null" @click="pickGroup(null)">
         Tudo

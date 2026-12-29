@@ -1,6 +1,6 @@
-# Martello
+# Martellus
 
-**Martello** é um montador de móveis e plantas para a web. A ideia é que qualquer pessoa — marceneiro, arquiteto ou curioso — consiga:
+**Martellus** é um montador de móveis e plantas para a web. A ideia é que qualquer pessoa — marceneiro, arquiteto ou curioso — consiga:
 
 1. **Cadastrar os materiais que tem à mão** (chapas de MDF, madeira maciça, tubos e perfis de metal, vidro, ferragens, acabamentos), com o tamanho de cada peça de estoque, preço e quantidade disponível.
 2. **Desenhar móveis** peça por peça em 3D usando esses materiais — ou **gerá-los automaticamente** a partir de alguns parâmetros (estante, armário, mesa…).
@@ -54,7 +54,7 @@ npm install
 npm run dev
 ```
 
-Entre com a conta de demonstração **`demo@martello.test`** / **`password`** (criada pelo seeder) ou crie uma conta em `/cadastro`. Uma conta nova ganha a própria empresa, só com o catálogo que vem pronto: **Adicionar dados de exemplo** (no painel ou em Configurações) cria uma oficina de exemplo.
+Entre com a conta de demonstração **`demo@martellus.test`** / **`password`** (criada pelo seeder) ou crie uma conta em `/cadastro`. Uma conta nova ganha a própria empresa, só com o catálogo que vem pronto: **Adicionar dados de exemplo** (no painel ou em Configurações) cria uma oficina de exemplo.
 
 Para editar o catálogo que todas as empresas veem, torne-se administrador: `laravel user:admin <seu e-mail>`, em `api/`.
 
@@ -66,7 +66,7 @@ O site de apresentação é um projeto à parte: `cd site && npm install && npm 
 
 ### E-mails
 
-Os convites e a troca de senha saem pelo [Resend](https://resend.com). Sem configurar, nada é enviado: a mensagem vai para o log da API, e o convite continua a aparecer dentro do Martello.
+Os convites e a troca de senha saem pelo [Resend](https://resend.com). Sem configurar, nada é enviado: a mensagem vai para o log da API, e o convite continua a aparecer dentro do Martellus.
 
 1. No Resend, verifique o domínio do remetente e crie uma chave.
 2. Em `api/.env`: `MAIL_MAILER=resend`, `RESEND_API_KEY=re_…` e `MAIL_FROM_ADDRESS=ola@seu-dominio.com`. O `FRONT_URL` é o endereço do front, para onde os links apontam.
@@ -187,7 +187,7 @@ O assistente é um agente do [Strands](https://strandsagents.com) rodando **na A
 3. A resposta volta em streaming (Server-Sent Events): o texto, cada ação ("Adicionou 4 peças") e o rascunho novo a cada mudança. O 3D acompanha em tempo real.
 4. Nada é salvo sem você: a resposta inteira vira **um passo de desfazer** (`Ctrl+Z`) e o móvel só vai para o banco quando você salva. A conversa fica guardada por móvel (`assistant_conversations`); **Nova conversa** apaga o histórico, não o móvel.
 
-Configuração em `api/.env`: `MISTRAL_API_KEY` (obrigatória), `MISTRAL_MODEL`, `MISTRAL_MAX_TOKENS`, `MISTRAL_REASONING_EFFORT` e `MISTRAL_BASE_URL`. O limite inclui o raciocínio do modelo, e o `mistral-large-latest` sempre raciocina antes de responder: por isso os padrões são 32768 tokens e raciocínio `low` (deixe `MISTRAL_REASONING_EFFORT=` vazio para modelos que não raciocinam). A Mistral é chamada pela API compatível com OpenAI do Strands; o Martello tira o `stream_options` e manda `max_tokens`, que é o que a Mistral aceita. Quando a Mistral limita a chave (429) ou a rede falha, a API tenta mais 2 vezes, com 2 s e 4 s de espera, e então mostra o erro no chat.
+Configuração em `api/.env`: `MISTRAL_API_KEY` (obrigatória), `MISTRAL_MODEL`, `MISTRAL_MAX_TOKENS`, `MISTRAL_REASONING_EFFORT` e `MISTRAL_BASE_URL`. O limite inclui o raciocínio do modelo, e o `mistral-large-latest` sempre raciocina antes de responder: por isso os padrões são 32768 tokens e raciocínio `low` (deixe `MISTRAL_REASONING_EFFORT=` vazio para modelos que não raciocinam). A Mistral é chamada pela API compatível com OpenAI do Strands; o Martellus tira o `stream_options` e manda `max_tokens`, que é o que a Mistral aceita. Quando a Mistral limita a chave (429) ou a rede falha, a API tenta mais 2 vezes, com 2 s e 4 s de espera, e então mostra o erro no chat.
 
 **Limites:** o Strands para Rust ainda é uma prévia (0.1) e a API dele pode mudar. O agente confere geometria, estoque e apoio, mas a análise completa (fixações, flecha, tombamento) roda no front: ela chega ao agente como a lista de problemas do editor a cada mensagem.
 
@@ -216,15 +216,15 @@ A API também é um servidor MCP em `/api/mcp`: Claude Code e outros clientes MC
 
 ## Deploy
 
-Cada push na `main` compila três imagens no GitHub Actions, publica-as no GHCR (`prego-api`, `prego-front` e `prego-site`) e chama o webhook do Dokploy (secret `DOKPLOY_WEBHOOK_URL`). O compose de produção é o [`docker-compose.production.yml`](docker-compose.production.yml).
+Cada push na `main` roda os testes no GitHub Actions (`.github/workflows/ci.yml`, também em pull requests). Se passarem, compila três imagens, publica-as no GHCR (`prego-api`, `prego-front` e `prego-site`) e chama o webhook do Dokploy (secret `DOKPLOY_WEBHOOK_URL`). O compose de produção é o [`docker-compose.production.yml`](docker-compose.production.yml).
 
 - O domínio aponta para `prego-front`, porta 8080; o nginx encaminha `/api` para a API.
 - Variáveis obrigatórias: `APP_KEY`, `APP_URL` e `DATABASE_URL` (PostgreSQL). Para o assistente, `MISTRAL_API_KEY`.
 - O site tem o domínio dele, no serviço `prego-site`, porta 8080. Defina `SITE_URL` (o endereço do site); "Entrar" e "Criar conta" levam ao `APP_URL`. Sem `SITE_URL` o deploy para e avisa.
-- Para enviar e-mails, defina `MAIL_MAILER=resend`, `RESEND_API_KEY` e `MAIL_FROM_ADDRESS`, e `CONTACT_ADDRESS` para o formulário de contato do site. O container da API também processa a fila; teste com `martello-api mail:test <e-mail>`.
+- Para enviar e-mails, defina `MAIL_MAILER=resend`, `RESEND_API_KEY` e `MAIL_FROM_ADDRESS`, e `CONTACT_ADDRESS` para o formulário de contato do site. O container da API também processa a fila; teste com `martellus-api mail:test <e-mail>`.
 - O projeto se chamava Prego. Serviços, imagens e volume mantêm `prego-*`: as imagens seguem o nome do repositório no GitHub, e trocar o volume perderia os arquivos enviados.
 - As migrations rodam quando a API inicia. Os seeders não: a conta de demonstração tem senha pública.
-- Administrador do catálogo: no container da API, `martello-api user:admin <e-mail>`.
+- Administrador do catálogo: no container da API, `martellus-api user:admin <e-mail>`.
 
 ## Próximos passos sugeridos
 

@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { disposeObject } from './dispose'
 import { SELECTED } from './theme'
 import { degToRad, mm } from './units'
+import { clamp } from '@/lib/numbers'
 
 /** Real lamps are far dimmer than the sun the scenes are exposed for: this brings a well lit room to the same brightness. */
 const EXPOSURE = 0.09
@@ -18,7 +19,7 @@ const HIT_RADIUS = 0.15
 /** Colour of a light of this temperature (Tanner Helland's fit of black body colours). */
 export function kelvinColor(kelvin: number): THREE.Color {
   const t = kelvin / 100
-  const channel = (value: number) => Math.min(Math.max(value, 0), 255) / 255
+  const channel = (value: number) => clamp(value, 0, 255) / 255
   const red = t <= 66 ? 255 : 329.698727446 * (t - 60) ** -0.1332047592
   const green = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * (t - 60) ** -0.0755148492
   const blue = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307
@@ -183,7 +184,7 @@ function sourcesOf(light: HouseLight): LampSource[] {
 
   if (light.kind === 'strip') {
     // A line of light, as a few points along it...
-    const count = Math.min(Math.max(Math.round(light.length_mm / 700), 1), 4)
+    const count = clamp(Math.round(light.length_mm / 700), 1, 4)
     const step = mm(light.length_mm) / count
     return Array.from({ length: count }, (_, i) =>
       place(new THREE.PointLight(color, candela(light.lumens / count, 4 * Math.PI)), (i - (count - 1) / 2) * step, -0.03, 0, light.lumens / count))

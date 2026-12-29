@@ -17,7 +17,7 @@ export async function llmsText(locale: Locale, address: string): Promise<string>
   const others = (Object.keys(locales) as Locale[]).filter(other => other !== locale)
 
   return `${[
-    '# Martello',
+    '# Martellus',
     `> ${copy.meta.home.description}`,
     ...copy.assistant.text,
     `## ${words.pages}`,

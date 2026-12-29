@@ -4,11 +4,11 @@ import type { Estimate, EstimateAlert } from '@/lib/estimate'
 import ColorSwatch from '@/components/ColorSwatch.vue'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import { formatCurrency, formatNumber, materialUnitLabels } from '@/lib/format'
+import { useMoney } from '@/composables/useMoney'
+import { formatNumber, materialUnitLabels } from '@/lib/format'
 
 const props = withDefaults(defineProps<{
   estimate: Estimate
-  currency: string
   /** Offer per-part fixes (only meaningful inside the furniture designer). */
   actions?: boolean
 }>(), {
@@ -20,6 +20,8 @@ const emit = defineEmits<{
   split: [uid: string]
   fixThickness: [uid: string]
 }>()
+
+const { money } = useMoney()
 
 const icons = { info: Info, warning: TriangleAlert, error: CircleAlert }
 const tones = {
@@ -93,7 +95,7 @@ function action(alert: EstimateAlert): { label: string, run: () => void } | null
             </template>
           </div>
         </div>
-        <span class="tabular-nums">{{ formatCurrency(line.cost, currency) }}</span>
+        <span class="tabular-nums">{{ money(line.cost) }}</span>
       </div>
       <p v-if="!estimate.lines.length" class="text-muted-foreground text-xs">
         Sem peças.
@@ -108,7 +110,7 @@ function action(alert: EstimateAlert): { label: string, run: () => void } | null
         <ColorSwatch :color="line.tape?.color ?? '#a1a1aa'" :texture="line.tape?.texture" />
         <span class="min-w-0 flex-1 truncate">{{ line.tape?.name ?? 'Sem fita cadastrada' }}</span>
         <span class="text-muted-foreground tabular-nums">{{ formatNumber(line.length_m, 1) }} m</span>
-        <span class="tabular-nums">{{ line.tape ? formatCurrency(line.cost, currency) : '—' }}</span>
+        <span class="tabular-nums">{{ line.tape ? money(line.cost) : '—' }}</span>
       </div>
     </div>
 
@@ -120,7 +122,7 @@ function action(alert: EstimateAlert): { label: string, run: () => void } | null
         <ColorSwatch :color="line.material.color" :texture="line.material.texture" />
         <span class="min-w-0 flex-1 truncate">{{ line.material.name }}</span>
         <span class="text-muted-foreground tabular-nums">{{ formatNumber(line.quantity) }} ×</span>
-        <span class="tabular-nums">{{ formatCurrency(line.cost, currency) }}</span>
+        <span class="tabular-nums">{{ money(line.cost) }}</span>
       </div>
     </div>
 
@@ -128,7 +130,7 @@ function action(alert: EstimateAlert): { label: string, run: () => void } | null
 
     <div class="flex items-baseline justify-between">
       <span class="text-sm font-medium">Total estimado</span>
-      <span class="text-lg font-semibold tabular-nums">{{ formatCurrency(estimate.total, currency) }}</span>
+      <span class="text-lg font-semibold tabular-nums">{{ money(estimate.total) }}</span>
     </div>
   </div>
 </template>

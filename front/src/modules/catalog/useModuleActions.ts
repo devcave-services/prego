@@ -1,9 +1,7 @@
 import type { ModuleDetails } from '@/domain/modules'
 import type { BuiltModule, FurnitureModuleInput } from '@/types'
-import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { toast } from 'vue-sonner'
-import { ApiError } from '@/api'
+import { useAttempt } from '@/composables/useAttempt'
 import { emptyModule, furnitureFromModule, moduleInput } from '@/domain/modules'
 import { useFurnitureModulesStore, useFurnitureStore, useSettingsStore } from '@/stores'
 
@@ -16,22 +14,7 @@ export function useModuleActions() {
   const modules = useFurnitureModulesStore()
   const furniture = useFurnitureStore()
   const settings = useSettingsStore()
-  const busy = ref(false)
-
-  async function attempt(failure: string, action: () => Promise<string>): Promise<boolean> {
-    busy.value = true
-    try {
-      toast.success(await action())
-      return true
-    }
-    catch (error) {
-      toast.error(failure, { description: ApiError.from(error).describe() })
-      return false
-    }
-    finally {
-      busy.value = false
-    }
-  }
+  const { busy, attempt } = useAttempt()
 
   function create(details: ModuleDetails) {
     return attempt('Não foi possível criar o módulo.', async () => {

@@ -5,9 +5,9 @@ use laravel::validation::{InvalidInput, Rules};
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::http::handlers::furniture::only_own_material;
+use crate::http::handlers::references::{fields, only_known};
 use crate::http::middleware::Current;
-use crate::models::{FurnitureModule, Member, PartTemplate};
+use crate::models::{FurnitureModule, Material, Member, PartTemplate};
 use crate::services::carpentry::{Assembly, CarpentryError, KitChoice, Order, Recipe, Supplies};
 
 #[laravel::input]
@@ -115,17 +115,16 @@ impl Catalog {
 
 impl BuildInput {
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let member = Current::of(request)?;
+        let tenant = &Current::of(request)?.tenant;
+        let mut materials = fields("orders", "material_id", &self.orders, |order| order.material_id);
+        materials.extend(fields("orders", "back_material_id", &self.orders, |order| {
+            order.back_material_id
+        }));
+        materials.extend(fields("orders", "tube_material_id", &self.orders, |order| {
+            order.tube_material_id
+        }));
 
-        Ok((0..self.orders.len()).fold(rules, |rules, index| {
-            ["material_id", "back_material_id", "tube_material_id"]
-                .into_iter()
-                .map(|field| format!("orders.{index}.{field}"))
-                .fold(rules, |rules, field| {
-                    // Inside a list, a field isn't known to be an `Option`...
-                    only_own_material(rules, &member.tenant, &field).nullable(field)
-                })
-        }))
+        only_known(rules, Material::ids_of(tenant), materials).await
     }
 }
 

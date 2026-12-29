@@ -1,6 +1,6 @@
-# Martello — Front
+# Martellus — Front
 
-SPA do Martello em **Vue 3 + TypeScript + Vite**, com **Tailwind CSS v4**, **shadcn-vue** (sobre reka-ui), **Pinia**, **Vue Router** e **three.js**.
+SPA do Martellus em **Vue 3 + TypeScript + Vite**, com **Tailwind CSS v4**, **shadcn-vue** (sobre reka-ui), **Pinia**, **Vue Router** e **three.js**.
 
 ## Rodando
 
@@ -9,11 +9,11 @@ cp .env.example .env   # VITE_API_URL=http://127.0.0.1:8000/api
 npm install
 npm run dev            # http://localhost:5173
 npm run build          # type-check (vue-tsc) + build de produção
-npm test               # testes unitários (vitest): motor de análise, domínio da casa e do móvel, orçamento
+npm test               # testes (vitest): motor de análise, domínio, orçamento e as sessões dos editores (happy-dom)
 npm run preview        # serve o build
 ```
 
-A API (`../api`) precisa estar rodando: **todas as telas usam a API**. Em modo dev, a tela de login oferece o botão **"Usar conta de demonstração"** (`demo@martello.test` / `password`, criada pelo seeder da API).
+A API (`../api`) precisa estar rodando: **todas as telas usam a API**. Em modo dev, a tela de login oferece o botão **"Usar conta de demonstração"** (`demo@martellus.test` / `password`, criada pelo seeder da API).
 
 ## Dados e API
 
@@ -44,13 +44,15 @@ src/
       components/           # FurnitureDesigner, DesignerHeader/Sidebar/Canvas/Inspector/Dialogs, AddPalette, AssistantPanel…
     catalog/                # CatalogPage (/modulos): os módulos da empresa e os que vêm prontos + components/
     admin/                  # AdminPage (/administracao): o catálogo de todas as empresas + components/
-    house/                  # HousePage, HouseAssemblyPage + components/ (HouseEditor, HouseViewport, inspetores…)
+    house/                  # HousePage, HouseAssemblyPage
+      editor/               # o que o editor da casa faz, em classes (ver Montagem da casa)
+      components/           # HouseEditor, HouseHeader/Sidebar/Inspector/Dialogs, HouseViewport, inspetores…
     mcp/                    # McpSection (seção das Configurações): gera o token e mostra a configuração de cada cliente MCP (clients.ts)
     settings/               # SettingsPage (/configuracoes), sections.ts (as seções, de onde saem o menu e as rotas), useSettingsForm + sections/ e components/
     errors/                 # NotFoundPage
   layouts/                  # AppLayout, WorkspaceGate + components/ (AppSidebar, TenantMenu, UserMenu)
   components/               # SÓ o que é usado por mais de um módulo
-    editor/                 # peças dos editores em tela cheia: cabeçalho, painéis redimensionáveis, seções, botões com ícone, diálogos de opções, cartões de problema
+    editor/                 # a base dos dois editores (ver Base dos editores): tela, cabeçalho, abas, barra de ferramentas, seções, diálogos de opções, cartões de problema
     catalog/                # filtro e lista de cômodos, campos e medidas de módulo e de peça
     ui/                     # componentes do shadcn-vue
   domain/                   # regras do negócio em classes, sem Vue nem three.js
@@ -63,27 +65,46 @@ src/
     production/             # CutPlan, SheetNester (chapas), BarCutter (barras), BillOfMaterials, EdgeBanding (fita de borda) e exportação CSV
   engine/                   # análise do móvel: juntas (JointDesigner + estratégias), apoio, estrutura, quadros metálicos, cinemática
   physics/                  # física em tempo real com Rapier (WASM, carregado sob demanda)
-  composables/              # DocumentEditor, useLoader, useModuleBuild (um módulo sendo ajustado), desenhos da paleta, useTheme
+  composables/              # DocumentEditor, EditorView, ObjectActions, useShortcuts (base dos editores), useLoader, useAttempt (salvar/excluir com aviso de erro), useMoney, useModuleBuild (um módulo sendo ajustado), desenhos da paleta, useTheme
   api/                      # cliente HTTP (ver acima)
   stores/                   # Pinia: auth (pessoa e empresa) + coleções da API
-  lib/                      # orçamento (estimate), desenhos dos ícones (shapes), opções com ícones, formatação
-  three/                    # cena, paleta clara/escura, móvel → Group, casa → Group, miniaturas, useThreeViewport
+  lib/                      # orçamento (estimate), desenhos dos ícones (shapes), opções com ícones, formatação, contas comuns (numbers: arredondar a 0,1 mm, limitar) e o pior problema de cada peça (problems)
+  three/                    # cena, paleta clara/escura, móvel → Group, casa → Group, miniaturas, ObjectLayer (modelos 3D nos dois editores), useThreeViewport
   test/fixtures/            # dados de exemplo usados nos testes
   types/                    # api.ts (gerado pela API) e o pouco que é só do front
   router/                   # rotas + guard de autenticação
 ```
 
-**Regra dos componentes:** cada página fica em `modules/<módulo>/<Módulo>Page.vue`, e os componentes usados só por esse módulo ficam em `modules/<módulo>/components/`. Um componente só sobe para `src/components/` quando um segundo módulo passa a usá-lo (ex.: `EstimatePanel`, `IssueCard` e `EditorHeader` servem ao designer de móvel e à montagem da casa).
+**Regra dos componentes:** cada página fica em `modules/<módulo>/<Módulo>Page.vue`, e os componentes usados só por esse módulo ficam em `modules/<módulo>/components/`. Um componente só sobe para `src/components/` quando um segundo módulo passa a usá-lo (ex.: `EstimatePanel`, `IssueCard` e `EditorHeader` servem ao designer de móvel e à montagem da casa; `SearchField` é o campo de busca de todas as listas).
 
 **Inspetores:** escolhas com poucas opções são botões com ícone (`IconToggleGroup`, com o nome no tooltip). Quando há muitas, o campo vira um botão que abre um diálogo com cartões agrupados (`OptionPicker` / `OptionGrid`; materiais em `MaterialPicker`, com busca). Os catálogos de opções ficam em `src/lib/options.ts`.
 
-**Moeda:** escolhida em Configurações entre todas as moedas ISO 4217 que o navegador conhece (`src/lib/currency.ts`, nomes e símbolos pelo `Intl`). Todo valor passa por `formatCurrency(valor, settings.currency)`; trocar a moeda não converte preços.
+**Campos de número** (`NumberField`): o valor só vale ao sair do campo, com `Enter` ou nas setas, nunca a cada dígito: digitar 4200 não pode passar por 4 e encolher as portas. Clicar no 3D também sai do campo, antes de mudar a seleção.
+
+**Moeda:** escolhida em Configurações entre todas as moedas ISO 4217 que o navegador conhece (`src/lib/currency.ts`, nomes e símbolos pelo `Intl`). Nos componentes, todo valor passa por `useMoney()`, que já sabe a moeda; trocar a moeda não converte preços.
 
 **Marca:** as cinco cores do `DESIGN.md` estão no alto de `src/style.css` (`--brand-…`), e as outras cores da interface são misturas delas (`color-mix`): trocar uma das cinco muda o app todo. Ficam de fora, e são trocados à mão, o 3D (`src/three/theme.ts`, que inclui o laranja da seleção), o `public/favicon.svg` e o `theme-color` do `index.html`. A cor primária exata (`brand-primary`) vai no logo e nos ícones; `primary`, que leva texto em cima, é um tom mais escuro, e em texto, ícone e borda ela escurece no tema claro e clareia no escuro, sempre para dar leitura. `cream` é o quase branco que vai por cima das cores da marca; `selected` é o que está escolhido (lista, opção, ferramenta em uso); `secondary` e `brand-tertiary` são os tons de apoio (etiquetas, `IconTile`). O logo é o martelo do `AppLogo` (o mesmo desenho de `public/favicon.svg` e do site); o `NailIcon` é só para pregos de verdade. O fundo do 3D é mais neutro que o da página, para não mudar a cor da madeira.
 
 **Cantos:** levemente arredondados, e todos saem do `--radius` (0,5rem) de `src/style.css`: `rounded-md` em etiquetas e botões pequenos, `rounded-lg` em botões, campos e itens de menu, `rounded-xl` em cartões, diálogos e painéis. `rounded-full` é só para o que é mesmo redondo: bolinhas de cor, chave, controle deslizante e opção de rádio.
 
 **Tema:** claro, escuro ou do sistema (`useTheme`; botão no cabeçalho dos editores e no menu lateral). O 3D tem uma paleta para cada tema (`src/three/theme.ts`): fundo, grade, luz, paredes, cotas, rótulos e arestas das peças.
+
+## Base dos editores
+
+O designer de móvel e a montagem da casa são a mesma tela com conteúdo diferente. O que é igual existe uma vez só:
+
+| Peça | Cuida de |
+| --- | --- |
+| `DocumentEditor` | rascunho, desfazer/refazer, salvar, descartar, aviso ao sair; um arraste inteiro (`gesture`) é um passo só |
+| `EditorView` | vista, abas, diálogo aberto e painéis (`DesignerView` e `HouseView` acrescentam o que é de cada um) |
+| `ObjectActions` | inserir, mudar, clonar, girar e remover os modelos 3D importados |
+| `useShortcuts` | teclas simples e com `Ctrl`, caladas enquanto se digita |
+| `EditorLayout` · `EditorHeader` · `EditorTabs` · `ToolBar` / `ToolButton` · `EditorContextMenu` | a tela: painéis que mudam de largura, cabeçalho com o menu ⋮, abas, ferramentas e botão direito |
+| `useThreeViewport` · `ObjectLayer` | a cena, a câmera e os modelos 3D nela |
+
+Cada editor tem uma **sessão** com as classes dele, que a tela cria e os componentes pegam com `useDesigner()` ou `useHouseSession()`. Por isso os painéis não recebem o rascunho por props nem devolvem mudanças por eventos.
+
+Ficam separados, porque as regras são mesmo outras: a seleção (várias peças, ligações e fixações de um lado; um móvel, cômodo, abertura ou luz do outro), o encaixe ao arrastar (faces das peças em três eixos; paredes e passagens no plano), as ferramentas (fixar e esticar; construir) e as análises (`engine/`; `domain/house/`).
 
 ## Designer de móvel
 
@@ -97,8 +118,8 @@ Abre em tela cheia, sem o menu lateral (`meta.layout: 'editor'` na rota). À esq
 | `FurnitureSubject` / `ModuleSubject` | o que está sendo editado, um móvel ou um módulo do catálogo, e como se salva |
 | `DesignSelection` | peças, modelo 3D, ligação ou fixação selecionada |
 | `DesignAnalysis` | análise, orçamento, alertas e marcas de ferragem do rascunho |
-| `DesignerView` | vista, ferramenta, painéis e camadas |
-| `PartActions` · `ModelActions` | o que se faz com as peças e com os modelos 3D |
+| `DesignerView` | a `EditorView` com a ferramenta e as camadas do móvel |
+| `PartActions` | o que se faz com as peças (com os modelos 3D, `ObjectActions`) |
 | `PaletteActions` | adicionar peças e módulos, um clique de cada vez |
 | `CatalogActions` | guardar peças do móvel como módulo ou como peça da paleta |
 
@@ -237,9 +258,19 @@ Na aba **Peça → Movimento** dá para pôr uma dobradiça ou uma corrediça na
 
 ## Montagem da casa
 
-`/montagem/:id` abre o editor da planta em tela cheia:
+`/montagem/:id` abre o editor da planta em tela cheia. `HouseEditor.vue` só junta as áreas da tela; o que elas fazem está em `modules/house/editor/`:
 
-- **Esquerda**: catálogo de móveis (por categoria, com busca) e lista de cômodos (**+ Cômodo**).
+| Classe | Cuida de |
+| --- | --- |
+| `HouseSession` | a sessão: rascunho da planta e as outras classes (`useHouseSession()` nos componentes) |
+| `HouseSelection` | móvel, cômodo, parede, abertura, luz ou modelo 3D selecionado |
+| `HouseReport` | problemas da planta e orçamento de todos os móveis |
+| `HouseView` | a `EditorView` com a ferramenta, a noite e as paredes inteiras |
+| `PlacementActions` · `BuildActions` · `LightActions` | o que se faz com os móveis, com a construção e com as luzes |
+
+A tela:
+
+- **Esquerda**: catálogo de móveis (por categoria, com busca), modelos 3D e lista de cômodos (**+ Cômodo**).
 - **Centro**: 3D ou planta (`1` / `2`). No 3D, as paredes são cortadas a 1,10 m para ver dentro; **paredes inteiras** (`W`) mostra a altura real, com portas e janelas. Na planta, portas aparecem com a folha e o arco de abertura, e janelas como vão na parede.
 - **Direita**, aba **Seleção**:
   - **móvel**: posição, frente virada para (4 direções), ângulo livre, ±15°, altura do chão, **Encostar na parede mais próxima**, duplicar, abrir no designer e as restrições dele;

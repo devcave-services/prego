@@ -12,8 +12,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useMoney } from '@/composables/useMoney'
 import { ProductionCsv } from '@/domain/production'
-import { formatCurrency, formatDims, formatNumber } from '@/lib/format'
+import { formatDims, formatNumber } from '@/lib/format'
 import { normalize } from '@/lib/text'
 
 /**
@@ -24,7 +25,6 @@ import { normalize } from '@/lib/text'
 const props = defineProps<{
   bom: BillOfMaterials
   name: string
-  currency: string
   /** Overall size, for one furniture. */
   size?: { width_mm: number, height_mm: number, depth_mm: number }
   /** What is covered, for several. */
@@ -37,6 +37,7 @@ const emit = defineEmits<{
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
+const { currency, money } = useMoney()
 const tab = ref<'bom' | 'plan'>('bom')
 const printing = ref(false)
 const printedAt = ref(new Date())
@@ -57,7 +58,7 @@ const stock = computed(() => {
 })
 
 function csv(): ProductionCsv {
-  return new ProductionCsv(props.bom, { name: props.name, size: props.size, furniture: props.furniture, date: new Date(), currency: props.currency })
+  return new ProductionCsv(props.bom, { name: props.name, size: props.size, furniture: props.furniture, date: new Date(), currency: currency.value })
 }
 
 function download(kind: 'lista-de-materiais' | 'plano-de-corte') {
@@ -108,7 +109,7 @@ function slug(text: string): string {
               {{ bom.partCount }} peças<template v-if="stock">
                 · {{ stock }}
               </template> · {{ formatNumber(bom.hardwareCount()) }} ferragens ·
-              <span class="text-foreground font-medium">{{ formatCurrency(bom.total, currency) }}</span>
+              <span class="text-foreground font-medium">{{ money(bom.total) }}</span>
             </DialogDescription>
           </div>
           <div class="flex items-center gap-2">
@@ -149,7 +150,7 @@ function slug(text: string): string {
         </div>
         <ScrollArea class="min-h-0 flex-1">
           <TabsContent value="bom" class="mt-0 p-5">
-            <ProductionBom :bom="bom" :currency="currency" :several="Boolean(furniture)" @select-part="selectPart" @apply-hardware="updates => emit('applyHardware', updates)" />
+            <ProductionBom :bom="bom" :several="Boolean(furniture)" @select-part="selectPart" @apply-hardware="updates => emit('applyHardware', updates)" />
           </TabsContent>
           <TabsContent value="plan" class="mt-0 p-5">
             <CutPlanView :bom="bom" />
@@ -163,7 +164,7 @@ function slug(text: string): string {
   <ProductionReport
     v-if="printing"
     :bom="bom"
-    :currency="currency"
+   
     :name="name"
     :size="size"
     :furniture="furniture"

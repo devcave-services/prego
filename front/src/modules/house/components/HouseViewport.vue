@@ -1,86 +1,39 @@
 <script setup lang="ts">
-import type { FloorPlan } from '@/domain/house'
-import type { BuildTool, WallHeight } from '@/modules/house/buildTools'
-import type { BuildAction } from '@/modules/house/useBuildTools'
-import type { ViewMode } from '@/three/useThreeViewport'
-import type { Point } from '@/domain/house'
-import type { Furniture, HouseInput, LightKind, Material, SceneObject, WallSide } from '@/types'
+import type { HouseTarget } from '@/modules/house/editor/HouseSelection'
+import type { ViewportHandle } from '@/modules/house/editor/HouseView'
+import type { HouseLight } from '@/types'
 import { Box, BrickWall, Focus, Lightbulb, Magnet, Map as MapIcon, Move, RotateCw, Scaling } from '@lucide/vue'
 import * as THREE from 'three'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import ToolBar from '@/components/editor/ToolBar.vue'
+import ToolButton from '@/components/editor/ToolButton.vue'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { DEFAULT_CEILING_MM, normalizeAngle } from '@/domain/house'
+import { DEFAULT_CEILING_MM } from '@/domain/house'
 import { HALF_WALL_MM } from '@/modules/house/buildTools'
-import BuildToolbar from '@/modules/house/components/BuildToolbar.vue'
+import { useHouseSession } from '@/modules/house/editor/HouseSession'
 import { useBuildTools } from '@/modules/house/useBuildTools'
+import { useFurnitureStore, useMaterialsStore } from '@/stores'
 import { clearGroup, disposeObject } from '@/three/dispose'
 import { appearanceKey, applyEdgePalette, buildFurnitureGroup, decorationsKey, setHighlighted } from '@/three/furniture'
 import { buildRooms } from '@/three/house'
 import { buildFixture, clearLights, lightSources, MAX_DRAWN_LIGHTS, refreshShadows } from '@/three/lights'
-import { models, objectUidOf, syncSceneObjects } from '@/three/models'
-import { ObjectDrag, showObjectHandles, surfaceUnder } from '@/three/ObjectDrag'
-import type { ObjectGizmo } from '@/three/ObjectDrag'
+import { models as modelLibrary, objectUidOf } from '@/three/models'
+import { ObjectLayer, yawOf } from '@/three/ObjectLayer'
 import { degToRad, mm, toMm } from '@/three/units'
 import { useThreeViewport } from '@/three/useThreeViewport'
+import BuildToolbar from './BuildToolbar.vue'
 
-export type HouseSelection
-  = | { kind: 'placement', uid: string }
-    | { kind: 'room', uid: string }
-    | { kind: 'opening', uid: string, roomUid: string }
-    | { kind: 'wall', uid: string }
-    | { kind: 'light', uid: string }
-    | { kind: 'object', uid: string }
+/** The plan in 3D or from above: picks, drags and builds on it, and shows what the session says. */
+const house = useHouseSession()
+const { draft, doc, plan, view, selection, placements, building: construction, lights, report: { analysis } } = house
+const { mode, gizmo, magnet, fullWalls, lit, tool, wallHeight } = view
+const { target } = selection
+const catalog = useFurnitureStore()
+const materials = useMaterialsStore()
 
-/** `scale` is only for imported models: furniture has the size it was designed with. */
-export type GizmoMode = 'move' | 'rotate' | 'scale'
-
-const props = defineProps<{
-  plan: FloorPlan
-  /** The draft being edited, which the building tools read. */
-  house: HouseInput
-  furniture: Map<number, Furniture>
-  materials: Map<number, Material>
-  selection: HouseSelection | null
-  /** Worst problem of each placement, tinting it. */
-  levels: Map<string, 'warning' | 'error'>
-  blockedOpenings: Set<string>
-  /** Where a light put at a point of the plan ends up. */
-  placeLight: (point: Point, free: boolean) => { at: Point, text: string }
-}>()
-
-const emit = defineEmits<{
-  select: [selection: HouseSelection | null]
-  /** A placement dragged to this point (before constraints). */
-  move: [uid: string, point: { x: number, z: number }]
-  rotate: [uid: string, rotationDeg: number]
-  moveEnd: [uid: string]
-  /** A lamp dragged to this point, `height` mm above the floor. */
-  moveLight: [uid: string, to: Point & { height: number }]
-  rotateLight: [uid: string, rotationDeg: number]
-  /** An imported model moved, turned or scaled by the gizmo. */
-  changeObject: [uid: string, patch: Partial<SceneObject>]
-  /** Right click on something of the plan, or on nothing, at this point of the window. */
-  menu: [target: HouseSelection | null, x: number, y: number]
-  /** Something drawn, opened or knocked down with a building tool. */
-  build: [action: BuildAction]
-  /** A wall of the selected room dragged to a new line. */
-  moveWall: [roomUid: string, side: WallSide, line: number]
-  /** Dragging a wall began or ended: everything between is one change. */
-  gesture: [active: boolean]
-}>()
-
-const mode = defineModel<ViewMode>('mode', { default: '3d' })
-const gizmo = defineModel<GizmoMode>('gizmo', { default: 'move' })
-const fullWalls = defineModel<boolean>('fullWalls', { default: false })
-const tool = defineModel<BuildTool>('tool', { default: 'select' })
-const wallHeight = defineModel<WallHeight>('wallHeight', { default: 'full' })
-const lightKind = defineModel<LightKind>('lightKind', { default: 'ceiling' })
-/** Night: daylight goes away and the lamps light the house. */
-const lit = defineModel<boolean>('lit', { default: false })
-/** Whether dragging keeps furniture inside the rooms and snaps it to walls (applied by the parent). */
-const snap = defineModel<boolean>('snap', { default: true })
+/** The selected thing's uid, when it's of this kind. */
+const chosen = (kind: HouseTarget['kind']) => target.value?.kind === kind ? target.value.uid : null
 
 const container = ref<HTMLElement | null>(null)
 const viewport = useThreeViewport(container)
@@ -91,70 +44,63 @@ const roomsGroup = new THREE.Group()
 const placementsGroup = new THREE.Group()
 const fixturesGroup = new THREE.Group()
 const sourcesGroup = new THREE.Group()
-const objectsGroup = new THREE.Group()
-viewport.scene.add(objectsGroup, roomsGroup, placementsGroup, fixturesGroup, sourcesGroup)
+viewport.scene.add(roomsGroup, placementsGroup, fixturesGroup, sourcesGroup)
 
 const transform = new TransformControls(viewport.perspective, viewport.renderer.domElement)
 transform.setTranslationSnap(0.01)
 transform.setRotationSnap(degToRad(15))
 viewport.scene.add(transform.getHelper())
 
+const objects = new ObjectLayer(transform, {
+  objects: () => draft.value.objects,
+  scenery: [placementsGroup],
+  stepMm: 10,
+  change: (_, patch) => house.models.update(patch),
+})
+viewport.scene.add(objects.group)
+
 transform.addEventListener('dragging-changed', event => viewport.setOrbitEnabled(!event.value))
-let objectDrag: ObjectDrag | null = null
 transform.addEventListener('objectChange', () => {
-  const group = transform.object
-  if (group?.userData.objectUid) {
-    if (objectDrag)
-      emit('changeObject', group.userData.objectUid, objectDrag.read(group, transform.mode as ObjectGizmo, 10))
-    return
-  }
-  const uid = group?.userData.placementUid as string | undefined
-  const lightUid = group?.userData.lightUid as string | undefined
-  if (group && lightUid) {
-    if (gizmo.value === 'rotate')
-      emit('rotateLight', lightUid, yawOf(group))
-    else
-      emit('moveLight', lightUid, { x: toMm(group.position.x, 10), z: toMm(group.position.z, 10), height: mode.value === '3d' ? toMm(group.position.y, 10) : props.house.lights.find(l => l.uid === lightUid)?.height_mm ?? 0 })
-    return
-  }
-  if (!group || !uid)
-    return
-
-  if (gizmo.value === 'rotate') {
-    emit('rotate', uid, yawOf(group))
-  }
-  else {
-    emit('move', uid, { x: toMm(group.position.x, 10), z: toMm(group.position.z, 10) })
-  }
+  const { placementUid, lightUid } = transform.object?.userData ?? {}
+  if (placementUid || lightUid)
+    dragTo(transform.object!, placementUid, lightUid)
 })
-transform.addEventListener('mouseDown', () => {
-  const object = props.house.objects.find(o => o.uid === transform.object?.userData.objectUid)
-  objectDrag = object ? new ObjectDrag(object) : null
-  if (object || transform.object?.userData.lightUid)
-    emit('gesture', true)
-})
+transform.addEventListener('mouseDown', () => house.gesture(true))
 transform.addEventListener('mouseUp', () => {
-  if (transform.object?.userData.lightUid || transform.object?.userData.objectUid)
-    emit('gesture', false)
   if (transform.object?.userData.placementUid)
-    emit('moveEnd', transform.object.userData.placementUid)
+    placements.settle(transform.object.userData.placementUid)
+  house.gesture(false)
 })
 
-/** Yaw from where the front points (Euler angles flip past ±90°). */
-function yawOf(object: THREE.Object3D): number {
-  const front = new THREE.Vector3(0, 0, 1).applyQuaternion(object.quaternion)
-  return normalizeAngle(Math.round(THREE.MathUtils.radToDeg(Math.atan2(front.x, front.z))))
+function dragTo(node: THREE.Object3D, placementUid?: string, lightUid?: string) {
+  const turned = { rotation_deg: yawOf(node) }
+  const at = { x: toMm(node.position.x, 10), z: toMm(node.position.z, 10) }
+  if (placementUid) {
+    if (gizmo.value === 'rotate')
+      doc.value.updatePlacement(placementUid, turned)
+    else
+      placements.move(placementUid, at)
+  }
+  else if (lightUid) {
+    if (gizmo.value === 'rotate')
+      doc.value.updateLight(lightUid, turned)
+    else
+      lights.move(lightUid, { ...at, height: mode.value === '3d' ? toMm(node.position.y, 10) : doc.value.light(lightUid)?.height_mm ?? 0 })
+  }
+}
+
+function ceilingOver(light: HouseLight): number {
+  return plan.value.roomAt({ x: light.x_mm, z: light.z_mm })?.height_mm ?? DEFAULT_CEILING_MM
 }
 
 /** Keeps the group of a lamp while it changes, since the gizmo may be holding it. */
 function syncLights() {
   const flat = mode.value === '2d'
   const existing = new Map<string, THREE.Object3D>(fixturesGroup.children.map(child => [child.userData.lightUid, child]))
-  const selectedUid = props.selection?.kind === 'light' ? props.selection.uid : null
+  const selectedUid = chosen('light')
 
-  for (const light of props.house.lights) {
-    const ceiling = props.plan.roomAt({ x: light.x_mm, z: light.z_mm })?.height_mm ?? DEFAULT_CEILING_MM
-    const fresh = buildFixture(light, { flat, ceiling, lit: lit.value, selected: light.uid === selectedUid })
+  for (const light of draft.value.lights) {
+    const fresh = buildFixture(light, { flat, ceiling: ceilingOver(light), lit: lit.value, selected: light.uid === selectedUid })
     const group = existing.get(light.uid)
     if (!group) {
       fixturesGroup.add(fresh)
@@ -178,63 +124,64 @@ function syncLights() {
 function syncSources() {
   clearLights(sourcesGroup)
   if (viewport.night.value)
-    sourcesGroup.add(...lightSources(props.house.lights).slice(0, MAX_DRAWN_LIGHTS))
+    sourcesGroup.add(...lightSources(draft.value.lights).slice(0, MAX_DRAWN_LIGHTS))
 }
 
+/** Gives the gizmo to what is selected, if it can be dragged. */
 function attachGizmo() {
-  const s = props.selection
-  const selected = tool.value !== 'select'
-    ? undefined
-    : s?.kind === 'light'
-      ? fixturesGroup.children.find(child => child.userData.lightUid === s.uid)
-      : s?.kind === 'object'
-      ? objectsGroup.children.find(child => child.userData.objectUid === s.uid)
-      : s?.kind === 'placement' ? placementsGroup.children.find(child => child.userData.placementUid === s.uid) : undefined
-
-  if (selected && transform.object !== selected)
-    transform.attach(selected)
-  else if (!selected)
+  const rotating = gizmo.value === 'rotate'
+  transform.size = rotating ? 1.1 : 1
+  if (tool.value !== 'select') {
     transform.detach()
-  applyGizmo()
+    return
+  }
+  if (objects.hold(chosen('object'), rotating ? 'rotate' : gizmo.value === 'scale' ? 'scale' : 'translate', mode.value === '2d'))
+    return
+
+  const node = fixturesGroup.children.find(child => child.userData.lightUid === chosen('light'))
+    ?? placementsGroup.children.find(child => child.userData.placementUid === chosen('placement'))
+  if (!node) {
+    transform.detach()
+    return
+  }
+  if (transform.object !== node)
+    transform.attach(node)
+  transform.setMode(rotating ? 'rotate' : 'translate')
+  transform.showX = transform.showZ = !rotating
+  // Lamps also go up and down...
+  transform.showY = rotating || (target.value?.kind === 'light' && mode.value === '3d')
 }
 
 function syncObjects() {
-  syncSceneObjects(objectsGroup, props.house.objects, props.selection?.kind === 'object' ? props.selection.uid : null)
+  objects.sync(chosen('object'))
   attachGizmo()
   refreshShadows(sourcesGroup.children)
 }
 
-/** Height (mm) of what an imported model can stand on where it is. */
-function surfaceFor(uid: string, on: 'below' | 'top'): number {
-  const node = objectsGroup.children.find(child => child.userData.objectUid === uid)
-  const object = props.house.objects.find(o => o.uid === uid)
-  return node && object ? surfaceUnder(node, [placementsGroup, objectsGroup], on === 'top' ? 50 : mm(object.y_mm + object.height_mm)) : 0
-}
-
 function rebuildRooms() {
   clearGroup(roomsGroup)
-  roomsGroup.add(buildRooms(props.plan, {
+  roomsGroup.add(buildRooms(plan.value, {
     mode: mode.value,
     palette: viewport.palette.value,
     fullWalls: fullWalls.value,
-    selectedRoomUid: props.selection?.kind === 'room' ? props.selection.uid : null,
-    selectedOpeningUid: props.selection?.kind === 'opening' ? props.selection.uid : null,
-    selectedWallUid: props.selection?.kind === 'wall' ? props.selection.uid : null,
-    blockedOpenings: props.blockedOpenings,
+    selectedRoomUid: chosen('room'),
+    selectedOpeningUid: chosen('opening'),
+    selectedWallUid: chosen('wall'),
+    blockedOpenings: analysis.value.blockedOpenings,
   }))
 }
 
 /** Reuses each placement's meshes unless its furniture (or the colours of its materials) changed. */
 function syncPlacements() {
   const existing = new Map<string, THREE.Object3D>(placementsGroup.children.map(child => [child.userData.placementUid, child]))
-  const selectedUid = props.selection?.kind === 'placement' ? props.selection.uid : null
+  const selectedUid = chosen('placement')
 
-  for (const item of props.plan.placed) {
-    const furniture = props.furniture.get(item.placement.furniture_id)
+  for (const item of plan.value.placed) {
+    const furniture = catalog.byId.get(item.placement.furniture_id)
     if (!furniture)
       continue
 
-    const key = `${furniture.id}:${furniture.updated_at}:${appearanceKey(furniture.parts, props.materials)}:${decorationsKey(furniture)}`
+    const key = `${furniture.id}:${furniture.updated_at}:${appearanceKey(furniture.parts, materials.byId)}:${decorationsKey(furniture)}`
     let group = existing.get(item.uid)
     existing.delete(item.uid)
 
@@ -245,14 +192,14 @@ function syncPlacements() {
     }
 
     if (!group) {
-      group = buildFurnitureGroup(furniture, props.materials, { centered: true })
+      group = buildFurnitureGroup(furniture, materials.byId, { centered: true })
       group.userData = { placementUid: item.uid, key }
       placementsGroup.add(group)
     }
 
     group.position.set(mm(item.placement.x_mm), mm(item.bottom), mm(item.placement.z_mm))
     group.rotation.set(0, degToRad(item.placement.rotation_deg), 0)
-    setHighlighted(group, item.uid === selectedUid, props.levels.get(item.uid) ?? null)
+    setHighlighted(group, item.uid === selectedUid, analysis.value.levels.get(item.uid) ?? null)
   }
 
   for (const stale of existing.values()) {
@@ -264,39 +211,25 @@ function syncPlacements() {
   refreshShadows(sourcesGroup.children)
 }
 
-function applyGizmo() {
-  const rotating = gizmo.value === 'rotate'
-  transform.size = rotating ? 1.1 : 1
-  if (props.selection?.kind === 'object') {
-    const objectMode = rotating ? 'rotate' : gizmo.value === 'scale' ? 'scale' : 'translate'
-    transform.setMode(objectMode)
-    showObjectHandles(transform, objectMode, mode.value === '2d')
-    return
-  }
-  transform.setMode(rotating ? 'rotate' : 'translate')
-  transform.showX = !rotating
-  transform.showZ = !rotating
-  // Lamps also go up and down...
-  transform.showY = rotating || (props.selection?.kind === 'light' && mode.value === '3d')
-}
-
 // Walls are rebuilt only when rooms change, not on every frame of a furniture drag...
 const roomsKey = computed(() => JSON.stringify([
-  props.plan.rooms,
-  props.house.walls,
-  props.selection && ['placement', 'light', 'object'].includes(props.selection.kind) ? null : props.selection,
-  [...props.blockedOpenings].sort(),
+  draft.value.rooms,
+  draft.value.walls,
+  target.value && ['room', 'opening', 'wall'].includes(target.value.kind) ? target.value : null,
+  [...analysis.value.blockedOpenings].sort(),
   mode.value,
   fullWalls.value,
 ]))
-watch(roomsKey, rebuildRooms, { immediate: true })
-watch(() => [props.plan, props.furniture, props.materials, props.selection, props.levels, tool.value, models.revision.value], syncPlacements, { immediate: true })
-watch(() => [props.house.objects, props.selection, tool.value, mode.value, models.revision.value], syncObjects, { deep: true, immediate: true })
-watch(gizmo, applyGizmo, { immediate: true })
-watch(() => [props.house.lights, props.selection, props.plan, lit.value, mode.value, tool.value], syncLights, { deep: true, immediate: true })
+watch(roomsKey, () => {
+  rebuildRooms()
+  refreshShadows(sourcesGroup.children)
+}, { immediate: true })
+watch(() => [plan.value, catalog.byId, materials.byId, target.value, analysis.value.levels, tool.value, modelLibrary.revision.value], syncPlacements, { immediate: true })
+watch(() => [draft.value.objects, target.value, tool.value, mode.value, modelLibrary.revision.value], syncObjects, { deep: true, immediate: true })
+watch(gizmo, attachGizmo)
+watch(() => JSON.stringify([draft.value.lights.map(light => [light, ceilingOver(light)]), chosen('light'), lit.value, mode.value, tool.value]), syncLights, { immediate: true })
 watch(() => lit.value && mode.value === '3d', (night) => { viewport.night.value = night }, { immediate: true })
-watch(() => JSON.stringify([props.house.lights, viewport.night.value]), syncSources, { immediate: true })
-watch(roomsKey, () => refreshShadows(sourcesGroup.children))
+watch(() => JSON.stringify([draft.value.lights, viewport.night.value]), syncSources, { immediate: true })
 viewport.onPalette((palette) => {
   applyEdgePalette(palette)
   rebuildRooms()
@@ -312,46 +245,49 @@ watch(mode, (next) => {
 
 const building = useBuildTools(viewport, {
   tool: () => tool.value,
-  house: () => props.house,
-  wallHeight: () => wallHeight.value === 'half' && tool.value === 'wall' ? HALF_WALL_MM : props.house.rooms[0]?.height_mm ?? DEFAULT_CEILING_MM,
-  selectedRoom: () => props.selection?.kind === 'room' ? props.selection.uid : null,
+  house: () => draft.value,
+  wallHeight: () => wallHeight.value === 'half' && tool.value === 'wall' ? HALF_WALL_MM : draft.value.rooms[0]?.height_mm ?? DEFAULT_CEILING_MM,
+  selectedRoom: () => chosen('room'),
   walls: () => roomsGroup.children,
-  light: (point, free) => props.placeLight(point, free || !snap.value),
-  act: action => emit('build', action),
-  moveWall: (roomUid, side, line) => emit('moveWall', roomUid, side, line),
-  gesture: active => emit('gesture', active),
+  light: (point, free) => lights.preview(point, free || !magnet.value),
+  act: action => construction.act(action),
+  moveWall: (roomUid, side, line) => construction.moveWall(roomUid, side, line),
+  gesture: active => house.gesture(active),
 })
 const buildTip = building.tip
 
-/** What is drawn under the pointer: furniture first, then openings, loose walls and floors. */
-function targetAt(event: PointerEvent): HouseSelection | null {
-  let lamp: THREE.Object3D | null = viewport.pick(event, fixturesGroup.children)?.object ?? null
-  while (lamp && !lamp.userData.lightUid)
-    lamp = lamp.parent
+/** The closest thing around this mesh that has one of these in its data. */
+function ownerOf(mesh: THREE.Object3D | undefined, ...keys: string[]): THREE.Object3D['userData'] | null {
+  for (let at: THREE.Object3D | null = mesh ?? null; at; at = at.parent) {
+    if (keys.some(key => at!.userData[key]))
+      return at.userData
+  }
+
+  return null
+}
+
+/** What is drawn under the pointer: lamps and furniture first, then openings, loose walls and floors. */
+function targetAt(event: PointerEvent): HouseTarget | null {
+  const lamp = ownerOf(viewport.pick(event, fixturesGroup.children)?.object, 'lightUid')
   if (lamp)
-    return { kind: 'light', uid: lamp.userData.lightUid }
+    return { kind: 'light', uid: lamp.lightUid }
 
-  let object: THREE.Object3D | null = viewport.pick(event, [...placementsGroup.children, ...objectsGroup.children])?.object ?? null
-  const objectUid = objectUidOf(object)
+  const mesh = viewport.pick(event, [...placementsGroup.children, ...objects.group.children])?.object
+  const objectUid = objectUidOf(mesh)
   // The ones on a furniture belong to it...
-  if (objectUid && props.house.objects.some(o => o.uid === objectUid))
+  if (objectUid && draft.value.objects.some(o => o.uid === objectUid))
     return { kind: 'object', uid: objectUid }
-  while (object && !object.userData.placementUid)
-    object = object.parent
-  if (object)
-    return { kind: 'placement', uid: object.userData.placementUid }
+  const placed = ownerOf(mesh, 'placementUid')
+  if (placed)
+    return { kind: 'placement', uid: placed.placementUid }
 
-  const hit = viewport.pick(event, roomsGroup.children)?.object
-  let target: THREE.Object3D | null = hit ?? null
-  while (target && !target.userData.openingUid && !target.userData.wallUid && !target.userData.roomUid)
-    target = target.parent
+  const { openingUid, wallUid, roomUid } = ownerOf(viewport.pick(event, roomsGroup.children)?.object, 'openingUid', 'wallUid', 'roomUid') ?? {}
+  if (openingUid)
+    return { kind: 'opening', uid: openingUid, roomUid }
+  if (wallUid)
+    return { kind: 'wall', uid: wallUid }
 
-  if (target?.userData.openingUid)
-    return { kind: 'opening', uid: target.userData.openingUid, roomUid: target.userData.roomUid }
-  if (target?.userData.wallUid)
-    return { kind: 'wall', uid: target.userData.wallUid }
-
-  return target?.userData.roomUid ? { kind: 'room', uid: target.userData.roomUid } : null
+  return roomUid ? { kind: 'room', uid: roomUid } : null
 }
 
 viewport.onClick((event) => {
@@ -360,9 +296,9 @@ viewport.onClick((event) => {
     return
 
   if (event.button === 2)
-    emit('menu', targetAt(event), event.clientX, event.clientY)
+    house.openMenu(targetAt(event), event.clientX, event.clientY)
   else if (event.button === 0 && !transform.dragging && !transform.axis && !building.pushing())
-    emit('select', targetAt(event))
+    selection.select(targetAt(event))
 })
 
 function frame() {
@@ -370,122 +306,54 @@ function frame() {
   viewport.frame(box, 1.1)
 }
 
-onMounted(frame)
+const handle: ViewportHandle = { frame, cancelDrawing: building.cancel, surfaceFor: (uid, on) => objects.surfaceFor(uid, on) }
+
+onMounted(() => {
+  view.viewport.value = handle
+  frame()
+})
 
 onBeforeUnmount(() => {
+  view.viewport.value = null
   transform.detach()
   transform.dispose()
   clearLights(sourcesGroup)
 })
-
-defineExpose({ frame, surfaceFor, cancelDrawing: building.cancel })
 </script>
 
 <template>
   <div class="relative size-full">
     <div ref="container" class="absolute inset-0 overflow-hidden rounded-xl" />
 
-    <div class="bg-card/90 absolute top-3 left-3 flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur" role="radiogroup" aria-label="Vista">
+    <ToolBar class="absolute top-3 left-3" role="radiogroup" aria-label="Vista">
       <Button size="xs" :variant="mode === '3d' ? 'selected' : 'ghost'" role="radio" :aria-checked="mode === '3d'" data-testid="view-3d" @click="mode = '3d'">
         <Box /> 3D
       </Button>
       <Button size="xs" :variant="mode === '2d' ? 'selected' : 'ghost'" role="radio" :aria-checked="mode === '2d'" data-testid="view-2d" @click="mode = '2d'">
         <MapIcon /> Planta
       </Button>
-    </div>
+    </ToolBar>
 
-    <div class="bg-card/90 absolute top-3 right-3 flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur">
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button size="icon-sm" :variant="gizmo === 'move' ? 'selected' : 'ghost'" aria-label="Mover" :aria-pressed="gizmo === 'move'" @click="gizmo = 'move'">
-            <Move />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Mover <kbd class="ml-1 opacity-70">G</kbd></TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button
-            size="icon-sm"
-            :variant="gizmo === 'rotate' ? 'selected' : 'ghost'"
-            aria-label="Girar"
-            :aria-pressed="gizmo === 'rotate'"
-            :disabled="mode === '2d'"
-            data-testid="gizmo-rotate"
-            @click="gizmo = 'rotate'"
-          >
-            <RotateCw />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Girar (de 15° em 15°) <kbd class="ml-1 opacity-70">E</kbd> · 90° <kbd class="ml-1 opacity-70">R</kbd></TooltipContent>
-      </Tooltip>
-      <Tooltip v-if="selection?.kind === 'object'">
-        <TooltipTrigger as-child>
-          <Button size="icon-sm" :variant="gizmo === 'scale' ? 'selected' : 'ghost'" aria-label="Tamanho" :aria-pressed="gizmo === 'scale'" data-testid="gizmo-scale" @click="gizmo = 'scale'">
-            <Scaling />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Aumentar ou diminuir o modelo <kbd class="ml-1 opacity-70">S</kbd></TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button
-            size="icon-sm"
-            :variant="snap ? 'selected' : 'ghost'"
-            aria-label="Restringir aos cômodos"
-            :aria-pressed="snap"
-            :class="snap ? '' : 'text-muted-foreground'"
-            data-testid="snap"
-            @click="snap = !snap"
-          >
-            <Magnet />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Restringir: não atravessa paredes e gruda nelas a menos de 12 cm <kbd class="ml-1 opacity-70">M</kbd></TooltipContent>
-      </Tooltip>
+    <ToolBar class="absolute top-3 right-3">
+      <ToolButton :icon="Move" label="Mover" shortcut="G" :pressed="gizmo === 'move'" @click="gizmo = 'move'" />
+      <ToolButton :icon="RotateCw" label="Girar" :pressed="gizmo === 'rotate'" :disabled="mode === '2d'" data-testid="gizmo-rotate" @click="gizmo = 'rotate'">
+        Girar (de 15° em 15°) <kbd class="ml-1 opacity-70">E</kbd> · 90° <kbd class="ml-1 opacity-70">R</kbd>
+      </ToolButton>
+      <ToolButton v-if="target?.kind === 'object'" :icon="Scaling" label="Tamanho" shortcut="S" :pressed="gizmo === 'scale'" data-testid="gizmo-scale" @click="gizmo = 'scale'">
+        Aumentar ou diminuir o modelo
+      </ToolButton>
+      <ToolButton :icon="Magnet" label="Restringir aos cômodos" shortcut="M" :pressed="magnet" data-testid="snap" @click="magnet = !magnet">
+        Restringir: não atravessa paredes e gruda nelas a menos de 12 cm
+      </ToolButton>
       <div class="bg-border mx-0.5 h-5 w-px" />
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button
-            size="icon-sm"
-            :variant="fullWalls ? 'selected' : 'ghost'"
-            aria-label="Paredes inteiras"
-            :aria-pressed="fullWalls"
-            :disabled="mode === '2d'"
-            :class="fullWalls ? '' : 'text-muted-foreground'"
-            @click="fullWalls = !fullWalls"
-          >
-            <BrickWall />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Paredes inteiras (mostra portas e janelas na altura real) <kbd class="ml-1 opacity-70">W</kbd></TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button
-            size="icon-sm"
-            :variant="lit ? 'selected' : 'ghost'"
-            aria-label="Ver com as luzes acesas"
-            :aria-pressed="lit"
-            :disabled="mode === '2d'"
-            :class="lit ? 'text-amber-500' : 'text-muted-foreground'"
-            data-testid="lit"
-            @click="lit = !lit"
-          >
-            <Lightbulb />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Noite: só as luminárias iluminam <kbd class="ml-1 opacity-70">N</kbd></TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button size="icon-sm" variant="ghost" aria-label="Enquadrar" @click="frame">
-            <Focus />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Enquadrar <kbd class="ml-1 opacity-70">Home</kbd></TooltipContent>
-      </Tooltip>
-    </div>
+      <ToolButton :icon="BrickWall" label="Paredes inteiras" shortcut="W" :pressed="fullWalls" :disabled="mode === '2d'" @click="fullWalls = !fullWalls">
+        Paredes inteiras (mostra portas e janelas na altura real)
+      </ToolButton>
+      <ToolButton :icon="Lightbulb" label="Ver com as luzes acesas" shortcut="N" :pressed="lit" :disabled="mode === '2d'" :class="{ 'text-amber-500': lit }" data-testid="lit" @click="lit = !lit">
+        Noite: só as luminárias iluminam
+      </ToolButton>
+      <ToolButton :icon="Focus" label="Enquadrar" shortcut="Home" @click="frame" />
+    </ToolBar>
 
     <p
       v-if="buildTip"
@@ -497,8 +365,6 @@ defineExpose({ frame, surfaceFor, cancelDrawing: building.cancel })
       {{ buildTip.text }}
     </p>
 
-    <BuildToolbar v-model:tool="tool" v-model:light-kind="lightKind" v-model:wall-height="wallHeight" />
-
-    <slot name="overlay" />
+    <BuildToolbar />
   </div>
 </template>

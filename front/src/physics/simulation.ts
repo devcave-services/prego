@@ -7,6 +7,7 @@ import { MaterialSpec } from '@/domain/material'
 import { ownBox, partBox } from '@/engine/geometry'
 import { quaternionOf } from '@/engine/rotation'
 import { applyTransform, loadPoint, rotate, scale, transformAt } from '@/engine/kinematics'
+import { clamp } from '@/lib/numbers'
 
 type Rapier = typeof RAPIER
 
@@ -174,7 +175,7 @@ export class FurnitureSimulation {
     if (!moving)
       return
 
-    this.targets.set(frameUid, Math.min(Math.max(value, 0), moving.frame.limit))
+    this.targets.set(frameUid, clamp(value, 0, moving.frame.limit))
     this.applyHand()
   }
 

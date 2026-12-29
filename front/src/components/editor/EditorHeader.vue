@@ -1,36 +1,37 @@
-<script setup lang="ts">
-import { ArrowLeft, Loader2, Redo2, Save, Undo2 } from '@lucide/vue'
+<script setup lang="ts" generic="T extends { name: string }">
+import type { DocumentEditor, SaveState } from '@/composables/DocumentEditor'
+import type { LayoutHandle } from '@/composables/EditorView'
+import { ArrowLeft, CircleAlert, EllipsisVertical, Loader2, PanelLeft, PanelRight, Redo2, Save, TriangleAlert, Undo2 } from '@lucide/vue'
+import { computed } from 'vue'
 import AppLogo from '@/components/AppLogo.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-
-export type SaveState = 'new' | 'dirty' | 'saving' | 'saved'
+import { useMoney } from '@/composables/useMoney'
+import ToolButton from './ToolButton.vue'
 
 /**
- * The top bar shared by the full-screen editors: back link, editable name,
- * save state, undo/redo, theme, and save/discard. Extra controls go in the
- * `actions` slot (before the save buttons), and a "more" menu in `menu`, at the
- * far right.
+ * The top bar shared by the full-screen editors: back link, editable name, save
+ * state, undo/redo, problems, cost, theme, and save/discard. What only one of
+ * them has goes in the "more" menu, in the slot.
  */
-defineProps<{
-  backTo: string
-  backLabel: string
-  state: SaveState
-  canUndo: boolean
-  canRedo: boolean
-  namePlaceholder?: string
+const props = defineProps<{
+  editor: DocumentEditor<T>
+  layout: LayoutHandle | null
+  back: { path: string, label: string }
+  namePlaceholder: string
+  problems: { errors: number, warnings: number }
+  problemsTitle: string
+  cost: { label: string, title: string, total: number }
 }>()
 
-const emit = defineEmits<{
-  undo: []
-  redo: []
-  save: []
-  discard: []
-}>()
+const emit = defineEmits<{ save: [], discard: [], problems: [], cost: [] }>()
 
-const name = defineModel<string>('name', { required: true })
+const { draft, state, history: { canUndo, canRedo } } = props.editor
+const { money } = useMoney()
+const nothingToSave = computed(() => state.value === 'saved' || state.value === 'saving')
 
 const stateLabels: Record<SaveState, string> = {
   new: 'Novo, não salvo',
@@ -38,6 +39,10 @@ const stateLabels: Record<SaveState, string> = {
   saving: 'Salvando…',
   saved: 'Salvo',
 }
+const SIDES = [
+  { side: 'left', icon: PanelLeft, label: 'painel esquerdo', key: '[' },
+  { side: 'right', icon: PanelRight, label: 'painel direito', key: ']' },
+] as const
 </script>
 
 <template>
@@ -45,25 +50,20 @@ const stateLabels: Record<SaveState, string> = {
     <RouterLink to="/" aria-label="Ir para o painel" title="Ir para o painel" class="focus-visible:ring-ring/50 rounded-[22%] outline-none focus-visible:ring-3 max-md:hidden">
       <AppLogo class="size-8 transition-transform hover:-rotate-6" />
     </RouterLink>
-    <Tooltip>
-      <TooltipTrigger as-child>
-        <Button variant="ghost" size="icon-sm" as-child :aria-label="`Voltar para ${backLabel}`">
-          <RouterLink :to="backTo">
-            <ArrowLeft />
-          </RouterLink>
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>Voltar para {{ backLabel }}</TooltipContent>
-    </Tooltip>
+    <Button variant="ghost" size="icon-sm" as-child :aria-label="`Voltar para ${back.label}`" :title="`Voltar para ${back.label}`">
+      <RouterLink :to="back.path">
+        <ArrowLeft />
+      </RouterLink>
+    </Button>
     <div class="flex min-w-0 items-center gap-2">
-      <RouterLink :to="backTo" class="text-muted-foreground hover:text-foreground hidden text-sm md:inline">
-        {{ backLabel }}
+      <RouterLink :to="back.path" class="text-muted-foreground hover:text-foreground hidden text-sm md:inline">
+        {{ back.label }}
       </RouterLink>
       <span class="text-muted-foreground hidden md:inline">/</span>
       <input
-        v-model="name"
-        :aria-label="namePlaceholder ?? 'Nome'"
-        :placeholder="namePlaceholder ?? 'Sem nome'"
+        v-model="draft.name"
+        :aria-label="namePlaceholder"
+        :placeholder="namePlaceholder"
         class="hover:bg-muted focus:bg-muted focus:ring-ring/40 w-56 min-w-0 truncate rounded-lg bg-transparent px-2.5 py-1 text-sm font-bold outline-none focus:ring-2"
       >
       <span class="text-muted-foreground flex shrink-0 items-center gap-1.5 text-xs" data-testid="save-state">
@@ -74,35 +74,54 @@ const stateLabels: Record<SaveState, string> = {
     </div>
 
     <div class="ml-2 flex items-center gap-0.5">
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button variant="ghost" size="icon-sm" aria-label="Desfazer" :disabled="!canUndo" @click="emit('undo')">
-            <Undo2 />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Desfazer <kbd class="ml-1 opacity-70">Ctrl+Z</kbd></TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button variant="ghost" size="icon-sm" aria-label="Refazer" :disabled="!canRedo" @click="emit('redo')">
-            <Redo2 />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Refazer <kbd class="ml-1 opacity-70">Ctrl+Shift+Z</kbd></TooltipContent>
-      </Tooltip>
+      <ToolButton :icon="Undo2" label="Desfazer" shortcut="Ctrl+Z" :disabled="!canUndo" @click="editor.history.undo()" />
+      <ToolButton :icon="Redo2" label="Refazer" shortcut="Ctrl+Shift+Z" :disabled="!canRedo" @click="editor.history.redo()" />
     </div>
 
     <div class="ml-auto flex items-center gap-2">
-      <slot name="actions" />
+      <button
+        v-if="problems.errors || problems.warnings"
+        type="button"
+        class="hover:bg-muted flex items-center gap-1.5 rounded-lg px-1.5 py-1"
+        :title="problemsTitle"
+        data-testid="problems"
+        @click="emit('problems')"
+      >
+        <Badge v-if="problems.errors" variant="destructive" class="gap-1">
+          <CircleAlert class="size-3" /> {{ problems.errors }}
+        </Badge>
+        <Badge v-if="problems.warnings" variant="outline" class="gap-1 border-amber-500/50 text-amber-700 dark:text-amber-400">
+          <TriangleAlert class="size-3" /> {{ problems.warnings }}
+        </Badge>
+      </button>
+      <button type="button" class="hover:bg-muted rounded-lg px-3 py-0.5 text-right" :title="cost.title" @click="emit('cost')">
+        <span class="text-muted-foreground block text-[10px] leading-tight">{{ cost.label }}</span>
+        <span class="block text-sm leading-tight font-semibold tabular-nums" data-testid="total-cost">{{ money(cost.total) }}</span>
+      </button>
+      <Separator orientation="vertical" class="h-5! self-center!" />
       <ThemeToggle />
       <Separator orientation="vertical" class="h-5! self-center!" />
-      <Button variant="ghost" size="sm" :disabled="state === 'saved' || state === 'saving'" @click="emit('discard')">
+      <Button variant="ghost" size="sm" :disabled="nothingToSave" @click="emit('discard')">
         Descartar
       </Button>
-      <Button size="sm" :disabled="state === 'saved' || state === 'saving'" data-testid="save" @click="emit('save')">
+      <Button size="sm" :disabled="nothingToSave" data-testid="save" @click="emit('save')">
         <Save /> Salvar
       </Button>
-      <slot name="menu" />
+      <DropdownMenu>
+        <DropdownMenuTrigger as-child>
+          <Button variant="ghost" size="icon-sm" aria-label="Mais opções" title="Mais opções" data-testid="more-menu">
+            <EllipsisVertical />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" class="w-64">
+          <slot />
+          <DropdownMenuSeparator />
+          <DropdownMenuItem v-for="{ side, icon, label, key } in SIDES" :key="side" @select="layout?.toggle(side)">
+            <component :is="icon" /> {{ layout?.isOpen(side) ? 'Esconder' : 'Mostrar' }} {{ label }}
+            <DropdownMenuShortcut>{{ key }}</DropdownMenuShortcut>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   </header>
 </template>

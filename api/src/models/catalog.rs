@@ -132,14 +132,23 @@ macro_rules! shared_catalog {
                     Self::first_where(Self::is_shared() & $model::key.eq(self.key.as_str())).await
                 }
 
-                /// The record to change on behalf of a tenant: this one when it's theirs, or their version of it if
-                /// they already have one.
-                pub async fn version_of(self, tenant: &$crate::models::Tenant) -> laravel::Result<Option<Self>> {
+                /// The record to change on behalf of a tenant: this one when it's theirs, or else their version of it,
+                /// which starts as a copy.
+                pub async fn version_of(self, tenant: &$crate::models::Tenant) -> laravel::Result<Self> {
                     if self.tenant_id.is_some() {
-                        return Ok(Some(self));
+                        return Ok(self);
                     }
 
-                    Self::first_where(Self::owned_by(tenant) & $model::key.eq(self.key.as_str())).await
+                    let version = Self::owned_by(tenant) & $model::key.eq(self.key.as_str());
+                    if let Some(version) = Self::first_where(version).await? {
+                        return Ok(version);
+                    }
+
+                    laravel::model::create!($model {
+                        tenant_id: tenant.id,
+                        ..self.replicate()
+                    })
+                    .await
                 }
 
                 /// Deletes the tenant's version and gives back the shared record it was hiding.

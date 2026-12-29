@@ -27,10 +27,6 @@ watch(open, (isOpen) => {
     Object.assign(form, blank())
 })
 
-function setNumber(field: 'x_mm' | 'z_mm' | 'width_mm' | 'depth_mm' | 'height_mm', value: number | null, min = 0) {
-  form[field] = Math.max(min, value ?? 0)
-}
-
 function submit() {
   if (!form.name.trim() || form.width_mm < 500 || form.depth_mm < 500)
     return
@@ -61,13 +57,13 @@ function blank(): NewRoom {
           <OptionPicker :model-value="form.purpose" :options="ROOM_PURPOSE_OPTIONS" title="Uso do cômodo" description="Define quanta luz o cômodo pede." data-testid="room-form-purpose" @update:model-value="value => value && (form.purpose = value)" />
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <NumberField :model-value="form.x_mm" label="Posição X" suffix="mm" @update:model-value="v => setNumber('x_mm', v, -100000)" />
-          <NumberField :model-value="form.z_mm" label="Posição Z" suffix="mm" @update:model-value="v => setNumber('z_mm', v, -100000)" />
+          <NumberField v-model="form.x_mm" label="Posição X" suffix="mm" :min="-100000" />
+          <NumberField v-model="form.z_mm" label="Posição Z" suffix="mm" :min="-100000" />
         </div>
         <div class="grid grid-cols-3 gap-3">
-          <NumberField :model-value="form.width_mm" label="Largura" suffix="mm" :min="500" @update:model-value="v => setNumber('width_mm', v, 500)" />
-          <NumberField :model-value="form.depth_mm" label="Profundidade" suffix="mm" :min="500" @update:model-value="v => setNumber('depth_mm', v, 500)" />
-          <NumberField :model-value="form.height_mm" label="Pé-direito" suffix="mm" :min="2000" @update:model-value="v => setNumber('height_mm', v, 2000)" />
+          <NumberField v-model="form.width_mm" label="Largura" suffix="mm" :min="500" />
+          <NumberField v-model="form.depth_mm" label="Profundidade" suffix="mm" :min="500" />
+          <NumberField v-model="form.height_mm" label="Pé-direito" suffix="mm" :min="2000" />
         </div>
         <div class="grid gap-1.5">
           <Label for="room-color">Cor do piso</Label>

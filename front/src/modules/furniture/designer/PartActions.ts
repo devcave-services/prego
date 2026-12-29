@@ -73,8 +73,8 @@ export class PartActions {
     this.doc.value.moveParts(this.selection.uids, offset)
   }
 
-  resize(axis: PartAxis, size: number, from: FurniturePart[]): void {
-    this.doc.value.resizeParts(this.selection.uids, axis, size, this.materials.byId, from)
+  resize(axis: PartAxis, size: number): void {
+    this.doc.value.resizeParts(this.selection.uids, axis, size, this.materials.byId)
   }
 
   setRole(role: FurniturePart['role']): void {

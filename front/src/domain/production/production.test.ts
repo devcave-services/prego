@@ -1,5 +1,6 @@
 import type { CutPiece, PlacedPiece, SheetLayout } from './SheetNester'
 import { describe, expect, it } from 'vitest'
+import { computed, reactive } from 'vue'
 import { analyzeFurniture } from '@/engine'
 import { estimateFurniture } from '@/lib/estimate'
 import { makePart } from '@/lib/parts'
@@ -157,13 +158,29 @@ describe('cut plan and estimate', () => {
     expect(line.stock_units).toBe(1)
     expect(line.cost).toBeCloseTo(0.5 * 1.1 * 210)
   })
+
+  it('stays as it is while a part is dragged', () => {
+    const furniture = reactive(structuredClone(byName('Estante de livros') ?? furnitureSeed[0]!))
+    let runs = 0
+    const estimate = computed(() => {
+      runs++
+      return estimateFurniture(furniture, materialsSeed, settings)
+    })
+    const before = estimate.value
+
+    furniture.parts[0]!.x_mm += 10
+    expect(estimate.value).toBe(before)
+    furniture.parts[0]!.height_mm -= 10
+    expect(estimate.value).not.toBe(before)
+    expect(runs).toBe(2)
+  })
 })
 
 describe('bill of materials', () => {
   const wardrobe = byName('Armário 2 portas')
   const materials = new Map(materialsSeed.map(m => [m.id, m]))
   const analysis = analyzeFurniture(wardrobe, materials, analysisSeed)
-  const build = (accessories = wardrobe.accessories) => BillOfMaterials.build({
+  const build = (accessories = wardrobe.accessories) => new BillOfMaterials({
     furniture: { ...wardrobe, accessories },
     materials: materialsSeed,
     estimate: estimateFurniture({ ...wardrobe, accessories }, materialsSeed, settings),

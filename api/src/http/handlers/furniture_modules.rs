@@ -5,10 +5,10 @@ use laravel::validation::Rules;
 use schemars::JsonSchema;
 
 use crate::http::handlers::Restored;
-use crate::http::handlers::furniture::{check_part_references, only_own_material, only_own_records};
+use crate::http::handlers::furniture::check_part_references;
 use crate::http::handlers::recipes;
-use crate::http::handlers::room_types::only_known_rooms;
-use crate::http::middleware::Current;
+use crate::http::handlers::references::{only_known_rooms, only_own_material, only_own_records};
+use crate::http::middleware::{Current, Visible};
 use crate::models::{
     Accessory, Fastening, FurnitureModule, JointOverride, LoadProfile, Mechanism, Member, ModuleSection, Mounting,
     Part, SceneObject, new_key,
@@ -65,16 +65,19 @@ pub struct FurnitureModuleInput {
 
 impl FurnitureModuleInput {
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let member = Current::of(request)?;
-        let tenant = &member.tenant;
+        let tenant = &Current::of(request)?.tenant;
         // A recipe makes its own parts, so the ones sent along don't matter...
-        let parts = if self.recipe.is_some() { 0 } else { self.parts.len() };
-        let rules = only_own_records(rules, tenant, parts, self.accessories.len(), self.decorations.len());
+        let parts = if self.recipe.is_some() {
+            &[]
+        } else {
+            self.parts.as_slice()
+        };
+        let rules = only_own_records(rules, tenant, parts, &self.accessories, &self.decorations).await?;
         let rules = ["material_id", "back_material_id"]
             .into_iter()
             .fold(rules, |rules, field| only_own_material(rules, tenant, field));
 
-        Ok(only_known_rooms(rules, Some(tenant), self.rooms.len()))
+        only_known_rooms(rules, Some(tenant), &self.rooms).await
     }
 
     /// Makes sure a recipe works and fixed parts belong together. A module is one or the other.
@@ -120,10 +123,8 @@ pub async fn store(
 
 pub async fn show(
     Current(member): Current<Member>,
-    furniture_module: FurnitureModule,
+    Visible(furniture_module): Visible<FurnitureModule>,
 ) -> laravel::Result<Json<BuiltModule>> {
-    member.ensure_sees(&furniture_module)?;
-
     let supplies = Supplies::of(&member.tenant).await?;
 
     Ok(Json(BuiltModule::new(furniture_module.into_entry().await?, &supplies)))
@@ -132,29 +133,14 @@ pub async fn show(
 /// Changing a shared module makes the tenant's own version of it, which takes its place.
 pub async fn update(
     Current(member): Current<Member>,
-    furniture_module: FurnitureModule,
+    Visible(furniture_module): Visible<FurnitureModule>,
     Valid(mut input): Valid<FurnitureModuleInput>,
 ) -> laravel::Result<Json<BuiltModule>> {
-    member.ensure_sees(&furniture_module)?;
     let supplies = Supplies::of(&member.tenant).await?;
     input.settle(&supplies)?;
 
-    let (key, position) = (furniture_module.key.clone(), furniture_module.position);
-    let module = match furniture_module.version_of(&member.tenant).await? {
-        Some(mut version) => {
-            update!(version { ..input }).await?;
-            version
-        }
-        None => {
-            create!(FurnitureModule {
-                tenant_id: member.tenant.id,
-                key,
-                position,
-                ..input
-            })
-            .await?
-        }
-    };
+    let mut module = furniture_module.version_of(&member.tenant).await?;
+    update!(module { ..input }).await?;
 
     Ok(Json(BuiltModule::new(module.into_entry().await?, &supplies)))
 }
@@ -162,9 +148,8 @@ pub async fn update(
 /// Deleting the tenant's version of a shared module brings the shared one back.
 pub async fn destroy(
     Current(member): Current<Member>,
-    furniture_module: FurnitureModule,
+    Visible(furniture_module): Visible<FurnitureModule>,
 ) -> laravel::Result<Json<Restored<BuiltModule>>> {
-    member.ensure_sees(&furniture_module)?;
     if furniture_module.tenant_id.is_none() {
         laravel::abort!(
             409,

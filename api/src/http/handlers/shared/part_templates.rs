@@ -6,12 +6,12 @@ use schemars::JsonSchema;
 
 use super::ensure_shared;
 use crate::http::handlers::recipes;
-use crate::http::handlers::room_types::only_known_rooms;
+use crate::http::handlers::references::only_known_rooms;
 use crate::http::middleware::Current;
 use crate::models::{
     HingeEdge, Member, PartRole, PartTemplate, PieceCategory, TemplateBehavior, TemplatePlacement, new_key,
 };
-use crate::services::carpentry::{MaterialSlot, Recipe, Supplies};
+use crate::services::carpentry::{MaterialSlot, Recipe};
 
 /// A shared piece says which kind of material it takes, not which material: each tenant has its own.
 #[laravel::input(fills = PartTemplate)]
@@ -54,9 +54,8 @@ pub struct SharedPieceInput {
 }
 
 impl SharedPieceInput {
-    #[expect(clippy::unused_async, reason = "rules hooks are async")]
     async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
-        Ok(only_known_rooms(rules, None, self.rooms.len()))
+        only_known_rooms(rules, None, &self.rooms).await
     }
 }
 
@@ -68,7 +67,7 @@ pub async fn store(
     Current(member): Current<Member>,
     Valid(input): Valid<SharedPieceInput>,
 ) -> laravel::Result<Created<PartTemplate>> {
-    recipes::check_piece(input.recipe.as_ref(), &Supplies::of(&member.tenant).await?)?;
+    recipes::check_piece(input.recipe.as_ref(), &member.tenant).await?;
 
     let template = create!(PartTemplate {
         key: new_key(),
@@ -85,7 +84,7 @@ pub async fn update(
     Valid(input): Valid<SharedPieceInput>,
 ) -> laravel::Result<Json<PartTemplate>> {
     ensure_shared(&part_template)?;
-    recipes::check_piece(input.recipe.as_ref(), &Supplies::of(&member.tenant).await?)?;
+    recipes::check_piece(input.recipe.as_ref(), &member.tenant).await?;
 
     update!(part_template { ..input }).await?;
 

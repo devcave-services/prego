@@ -1,6 +1,6 @@
-# Martello — API
+# Martellus — API
 
-API JSON do Martello, feita com [Laravel for Rust](https://laravel.com/rust/docs) (`laravel-rust` 0.4, beta) e PostgreSQL.
+API JSON do Martellus, feita com [Laravel for Rust](https://laravel.com/rust/docs) (`laravel-rust` 0.4, beta) e PostgreSQL.
 
 ## Rodando
 
@@ -18,7 +18,7 @@ laravel migrate:fresh --seed  # cria as tabelas + dados de exemplo
 laravel dev                   # http://127.0.0.1:8000 (recompila ao salvar)
 ```
 
-O seeder cria o usuário **`demo@martello.test`** com senha **`password`**, a empresa dele e uma marcenaria de exemplo. Empresas novas começam só com o catálogo compartilhado; o front pode chamar `POST /api/sample-data` para adicionar o mesmo exemplo à empresa atual.
+O seeder cria o usuário **`demo@martellus.test`** com senha **`password`**, a empresa dele e uma marcenaria de exemplo. Empresas novas começam só com o catálogo compartilhado; o front pode chamar `POST /api/sample-data` para adicionar o mesmo exemplo à empresa atual.
 
 Quem edita o catálogo compartilhado é um administrador: `laravel user:admin <e-mail>` (`--revoke` desfaz).
 
@@ -149,7 +149,7 @@ O front só acha o lugar da peça no móvel e pede a montagem. Receitas são tes
 laravel front:contract   # depois de mudar um model, uma entrada, uma regra ou o catálogo
 ```
 
-Escreve `front/src/types/api.ts` (tipos TypeScript de tudo o que a API recebe e devolve), `front/src/engine/rules.ts` (as constantes de `src/support/rules.rs`, como a tolerância de contato) e os dados dos testes do front. `tests/front_contract.rs` falha enquanto eles estiverem desatualizados.
+Escreve `front/src/types/api.ts` (tipos TypeScript de tudo o que a API recebe e devolve), `front/src/engine/rules.ts` (as constantes de `src/support/rules.rs`: a tolerância de contato, os limites dos campos, a fixação padrão) e os dados dos testes do front. `tests/feature/front_contract.rs` falha enquanto eles estiverem desatualizados.
 
 ## Assistente
 
@@ -174,12 +174,12 @@ As fotos enviadas para textura ficam no storage e não são apagadas quando o ma
 
 ## MCP
 
-`POST /api/mcp` é um servidor [MCP](https://modelcontextprotocol.io) (Streamable HTTP) com as ações do Martello. Usa o mesmo token Bearer da API, e o cliente só vê os dados da empresa em que a conexão foi criada.
+`POST /api/mcp` é um servidor [MCP](https://modelcontextprotocol.io) (Streamable HTTP) com as ações do Martellus. Usa o mesmo token Bearer da API, e o cliente só vê os dados da empresa em que a conexão foi criada.
 
 O jeito mais fácil de conectar é a seção **Conectar via MCP** das Configurações do front (`/configuracoes/mcp`): ela gera o token e mostra a configuração pronta para Claude Code, Cursor, VS Code e outros. Os tokens não têm prazo; a mesma seção os revoga. Pelo terminal:
 
 ```bash
-claude mcp add --scope user --transport http martello http://127.0.0.1:8000/api/mcp --header "Authorization: Bearer <token>"
+claude mcp add --scope user --transport http martellus http://127.0.0.1:8000/api/mcp --header "Authorization: Bearer <token>"
 ```
 
 **Expor um handler** é anotar com `#[mcp::tool]`. O comentário de documentação vira a descrição que o modelo lê:
@@ -214,7 +214,7 @@ src/
   app.rs                  # rotas, migrations, auth
   routes/api.rs           # /auth (público, com throttle) + recursos protegidos por Authenticate::via::<ApiTokens>()
   http/guards.rs          # ApiTokens: autentica pelo header Authorization: Bearer
-  http/middleware/        # identify_member (de que empresa é o pedido) e admins_only
+  http/middleware/        # identify_member (de que empresa é o pedido), Visible<T> (404 para registro de outra) e admins_only
   http/handlers/          # um módulo por recurso (index/store/show/update/destroy); shared/ é o catálogo de todos
   http/contract/          # o que o front leva daqui (front:contract)
   console/                # front:contract, user:admin e mail:test
@@ -230,7 +230,7 @@ database/
   catalog/                # módulos, peças, cômodos, ferragens e famílias que vêm prontos (JSON)
   migrations/             # migrations em Rust (só para frente, sem down)
   seeders/                # database (usuário demo) + workshop(&tenant) (dados de exemplo, também usado por /api/sample-data)
-tests/                    # testes HTTP de feature
+tests/feature/            # testes HTTP de feature, num binário só (main.rs)
 ```
 
 `AGENTS.md` e `.agents/skills/` trazem as convenções do framework para agentes de IA. A documentação do `laravel-rust` na versão exata instalada fica em `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`.

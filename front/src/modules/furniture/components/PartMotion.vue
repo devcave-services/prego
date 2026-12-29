@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { ResolvedMechanism } from '@/engine'
 import type { FurniturePart, HingeEdge, Mechanism } from '@/types'
 import { Archive, DoorOpen, Link2, Play, Trash2, X } from '@lucide/vue'
 import { computed } from 'vue'
@@ -13,42 +12,39 @@ import { defaultHingeLimit, EDGE_LABELS, hingeEdges, partBox, RULES } from '@/en
 import { formatNumber, uid } from '@/lib/format'
 import { HINGE_EDGE_OPTIONS } from '@/lib/options'
 import { hingeEdgeLabels } from '@/domain/pieces'
+import { useDesigner } from '@/modules/furniture/designer/Designer'
 
-const props = defineProps<{
-  part: FurniturePart
-  parts: FurniturePart[]
-  /** Mechanisms as the engine resolved them (explicit + inferred). */
-  resolved: ResolvedMechanism[]
-}>()
+/** How the part opens: its hinge or slide, what holds it and what moves along. */
+const props = defineProps<{ part: FurniturePart }>()
 
 const emit = defineEmits<{
   /** The part takes the door/drawer role when it gets a hinge/slide. */
   role: [role: FurniturePart['role']]
-  test: [mechanismUid: string]
 }>()
 
-const mechanisms = defineModel<Mechanism[]>('mechanisms', { required: true })
+const designer = useDesigner()
+const { draft, analysis } = designer
 
 const AUTO = '__auto__'
 
-const own = computed(() => mechanisms.value.find(m => m.part_uids.includes(props.part.uid)))
-const resolved = computed(() => props.resolved.find(m => m.part_uids.includes(props.part.uid)))
+const own = computed(() => draft.value.mechanisms.find(m => m.part_uids.includes(props.part.uid)))
+const resolved = computed(() => analysis.mechanisms.value.find(m => m.part_uids.includes(props.part.uid)))
 const edges = computed(() => hingeEdges(partBox(props.part)))
 const edgeOptions = computed(() => HINGE_EDGE_OPTIONS.filter(o => edges.value.includes(o.value)))
-const byUid = computed(() => new Map(props.parts.map(p => [p.uid, p])))
-const moving = computed(() => new Set(props.resolved.flatMap(m => m.part_uids)))
+const byUid = computed(() => new Map(draft.value.parts.map(p => [p.uid, p])))
+const moving = computed(() => new Set(analysis.mechanisms.value.flatMap(m => m.part_uids)))
 
 /** Fixed parts a hinge could be screwed to. */
-const anchors = computed(() => props.parts.filter(p => !moving.value.has(p.uid) && p.role !== 'back'))
+const anchors = computed(() => draft.value.parts.filter(p => !moving.value.has(p.uid) && p.role !== 'back'))
 /** Parts that could ride along (a handle, a second panel). */
-const riders = computed(() => props.parts.filter(p => !moving.value.has(p.uid) && p.uid !== props.part.uid))
+const riders = computed(() => draft.value.parts.filter(p => !moving.value.has(p.uid) && p.uid !== props.part.uid))
 
 function update(patch: Partial<Mechanism>) {
   const current = own.value
   if (!current)
     return
 
-  mechanisms.value = mechanisms.value.map(m => (m.uid === current.uid ? { ...m, ...patch } : m))
+  draft.value.mechanisms = draft.value.mechanisms.map(m => (m.uid === current.uid ? { ...m, ...patch } : m))
 }
 
 function add(kind: Mechanism['kind']) {
@@ -64,7 +60,7 @@ function add(kind: Mechanism['kind']) {
     clearance_mm: null,
   }
 
-  mechanisms.value = [...mechanisms.value.filter(m => !m.part_uids.some(u => mechanism.part_uids.includes(u))), mechanism]
+  draft.value.mechanisms = [...draft.value.mechanisms.filter(m => !m.part_uids.some(u => mechanism.part_uids.includes(u))), mechanism]
   if (kind === 'hinge' && props.part.role !== 'door')
     emit('role', 'door')
   if (kind === 'slide' && props.part.role !== 'drawer')
@@ -74,7 +70,7 @@ function add(kind: Mechanism['kind']) {
 function remove() {
   const current = own.value
   if (current)
-    mechanisms.value = mechanisms.value.filter(m => m.uid !== current.uid)
+    draft.value.mechanisms = draft.value.mechanisms.filter(m => m.uid !== current.uid)
 }
 
 function setEdge(edge: HingeEdge | null) {
@@ -113,7 +109,7 @@ const summary = computed(() => {
         {{ resolved.kind === 'hinge' ? 'Dobradiça' : 'Corrediça' }} automática
       </Badge>
       <span v-else class="text-muted-foreground text-xs">Peça fixa</span>
-      <Button v-if="resolved" size="xs" variant="ghost" class="ml-auto" data-testid="test-mechanism" @click="emit('test', resolved.uid)">
+      <Button v-if="resolved" size="xs" variant="ghost" class="ml-auto" data-testid="test-mechanism" @click="designer.test(resolved.uid)">
         <Play /> Testar
       </Button>
     </div>
@@ -133,7 +129,7 @@ const summary = computed(() => {
             suffix="°"
             :min="5"
             :max="180"
-            @update:model-value="value => update({ limit: Math.min(Math.max(value ?? 0, 5), 180) })"
+            @update:model-value="limit => update({ limit })"
           />
           <NumberField
             :model-value="own.count"
@@ -141,8 +137,9 @@ const summary = computed(() => {
             nullable
             :min="1"
             :max="8"
+            :decimals="0"
             :placeholder="resolved ? `auto (${resolved.hinges})` : 'auto'"
-            @update:model-value="value => update({ count: value === null ? null : Math.min(Math.max(Math.round(value), 1), 8) })"
+            @update:model-value="count => update({ count })"
           />
         </div>
         <PropertyField label="Presa em">
@@ -169,7 +166,7 @@ const summary = computed(() => {
             label="Curso"
             suffix="mm"
             :min="10"
-            @update:model-value="value => update({ limit: Math.max(value ?? 0, 10) })"
+            @update:model-value="limit => update({ limit })"
           />
           <NumberField
             :model-value="own.clearance_mm"
@@ -181,7 +178,7 @@ const summary = computed(() => {
             :step="0.1"
             :placeholder="formatNumber(RULES.slide_clearance_mm, 1)"
             data-testid="slide-clearance"
-            @update:model-value="value => update({ clearance_mm: value === null ? null : Math.min(Math.max(value, 0), 40) })"
+            @update:model-value="value => update({ clearance_mm: value })"
           />
         </div>
         <p class="text-muted-foreground text-[11px] leading-snug">

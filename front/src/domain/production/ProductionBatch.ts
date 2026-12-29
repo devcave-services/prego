@@ -52,7 +52,7 @@ export class ProductionBatch {
       }
     }
 
-    this.bom = BillOfMaterials.build({
+    this.bom = new BillOfMaterials({
       furniture: { parts, accessories },
       materials,
       estimate: estimateFurniture({ parts, accessories }, materials, settings),

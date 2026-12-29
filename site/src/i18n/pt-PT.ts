@@ -6,18 +6,18 @@ const money = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR
 /** Every text of the site. The other language has this same shape. */
 const copy = {
   meta: {
-    home: { title: 'Martello: projeto de móveis em 3D com plano de corte e orçamento', description: 'Desenhe móveis de madeira e tubo metálico em 3D no navegador. O Martello escolhe as ferragens, verifica se o móvel se aguenta, calcula o material e entrega o plano de corte.' },
-    features: { title: 'Funcionalidades do Martello: desenho, análise, corte e planta', description: 'Desenho em 3D, ferragens e análise da estrutura, orçamento, plano de corte, planta da casa, assistente e trabalho em equipa: tudo o que o Martello faz.' },
-    plans: { title: 'Planos do Martello', description: 'Planos do Martello para quem projeta sozinho, para oficinas com equipa e para quem tem várias empresas.' },
-    contact: { title: 'Contacto: fale com o Martello', description: 'Dúvidas sobre o Martello, os planos ou um problema na utilização? Escreva-nos.' },
+    home: { title: 'Martellus: projeto de móveis em 3D com plano de corte e orçamento', description: 'Desenhe móveis de madeira e tubo metálico em 3D no navegador. O Martellus escolhe as ferragens, verifica se o móvel se aguenta, calcula o material e entrega o plano de corte.' },
+    features: { title: 'Funcionalidades do Martellus: desenho, análise, corte e planta', description: 'Desenho em 3D, ferragens e análise da estrutura, orçamento, plano de corte, planta da casa, assistente e trabalho em equipa: tudo o que o Martellus faz.' },
+    plans: { title: 'Planos do Martellus', description: 'Planos do Martellus para quem projeta sozinho, para oficinas com equipa e para quem tem várias empresas.' },
+    contact: { title: 'Contacto: fale com o Martellus', description: 'Dúvidas sobre o Martellus, os planos ou um problema na utilização? Escreva-nos.' },
   },
   /** The words of llms.txt that aren't on the pages (see src/llms.ts). */
   llms: { pages: 'Páginas', features: 'Funcionalidades', plans: 'Planos', questions: 'Perguntas frequentes', other: 'Outros idiomas', app: 'Aplicação' },
   nav: { features: 'Funcionalidades', plans: 'Planos', contact: 'Contacto', login: 'Entrar', register: 'Criar conta', menu: 'Menu', language: 'Idioma', main: 'Principal' },
-  footer: ['Do italiano', ': martelo.'],
+  footer: ['Do latim medieval', ': martelo.'],
   hero: {
     title: 'Do projeto à última martelada.',
-    text: 'O Martello desenha móveis de madeira e tubo metálico em 3D, escolhe as ferragens, verifica se se aguentam de pé e entrega o plano de corte.',
+    text: 'O Martellus desenha móveis de madeira e tubo metálico em 3D, escolhe as ferragens, verifica se se aguentam de pé e entrega o plano de corte.',
     strike: 'Dar uma martelada',
   },
   chapters: {
@@ -55,7 +55,7 @@ const copy = {
     },
     place: {
       title: 'Veja-o no sítio',
-      text: 'Desenhe a planta com portas, janelas e luzes, e ponha o móvel onde vai ficar. O Martello avisa se tapa a janela ou se a porta não abre.',
+      text: 'Desenhe a planta com portas, janelas e luzes, e ponha o móvel onde vai ficar. O Martellus avisa se tapa a janela ou se a porta não abre.',
       figures: [] as Array<{ value: string, label: string }>,
     },
   },
@@ -77,7 +77,7 @@ const copy = {
   questions: {
     title: 'Perguntas frequentes',
     list: [
-      { question: 'Preciso de instalar alguma coisa?', answer: 'Não. O Martello funciona no navegador do computador. Cria a conta e começa a desenhar.' },
+      { question: 'Preciso de instalar alguma coisa?', answer: 'Não. O Martellus funciona no navegador do computador. Cria a conta e começa a desenhar.' },
       { question: 'A aplicação está em português de Portugal?', answer: 'Ainda não. Este site está, mas a aplicação usa o português do Brasil: verá «chapa» em vez de «placa» e «metalon» em vez de «tubo metálico».' },
       { question: 'Serve para serralharia?', answer: 'Sim. Tubo, cantoneira, barra chata e perfil em U entram como barras, com soldadura ou parafuso com porca, corte em ângulo e plano de corte por barra.' },
       { question: 'De onde vêm os preços?', answer: 'Dos materiais que registar. Pode escrevê-los ou importá-los de um link, uma fotografia, uma folha de cálculo ou um PDF, e confere tudo antes de guardar.' },
@@ -96,7 +96,7 @@ const copy = {
         shot: 'O editor de móveis, com as peças prontas à esquerda e as medidas à direita.',
         list: [
           { name: 'Placa, madeira e metal', text: 'MDF, contraplacado, pinho, tubo metálico, cantoneira e vidro no mesmo móvel.' },
-          { name: 'Qualquer ângulo', text: 'Rode a peça, corte as pontas a 45° ou deixe o Martello ajustá-las às vizinhas.' },
+          { name: 'Qualquer ângulo', text: 'Rode a peça, corte as pontas a 45° ou deixe o Martellus ajustá-las às vizinhas.' },
           { name: 'Troca de material', text: 'De 15 para 18 mm, ou de um tubo para outro: as peças vizinhas ajustam-se e a medida exterior mantém-se.' },
           { name: 'Módulos prontos', text: 'Armários inferiores, superiores, torres e blocos de gavetas, na medida que pedir.' },
           { name: 'Texturas à escala', text: 'Vinte texturas, ou a fotografia da sua placa, com o veio no sentido certo.' },
@@ -153,7 +153,7 @@ const copy = {
   },
   plans: {
     title: 'Um plano para cada oficina',
-    text: 'Todos têm o Martello completo. O que muda é quantas pessoas e empresas o usam.',
+    text: 'Todos têm o Martellus completo. O que muda é quantas pessoas e empresas o usam.',
     onRequest: 'Preço sob consulta',
     ask: 'Falar sobre este plano',
     list: {
@@ -172,7 +172,7 @@ const copy = {
     name: 'Nome',
     email: 'E-mail',
     topic: 'Assunto',
-    topics: { question: 'Dúvida sobre o Martello', plans: 'Planos', problem: 'Problema na utilização', other: 'Outro assunto' },
+    topics: { question: 'Dúvida sobre o Martellus', plans: 'Planos', problem: 'Problema na utilização', other: 'Outro assunto' },
     message: 'Mensagem',
     send: 'Enviar mensagem',
     sending: 'A enviar…',

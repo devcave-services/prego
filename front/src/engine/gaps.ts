@@ -1,7 +1,8 @@
 import type { FurniturePart } from '@/types'
 import type { Context } from './context'
 import type { Axis, Box, Check, CheckFix, FaceShift } from './types'
-import { DRAWER_ROLES, fmt, isMoving } from './context'
+import { formatNumber } from '@/lib/format'
+import { DRAWER_ROLES, isMoving } from './context'
 import { CONTACT_TOLERANCE_MM, overlapOn, union } from './geometry'
 import { isTilted } from './rotation'
 import { RULES } from './rules'
@@ -76,8 +77,8 @@ function besideCheck(ctx: Context, front: Front, other: FurniturePart, otherOpen
     level: 'warning',
     code: 'door_gap',
     title: DRAWER_ROLES.includes(front.part.role) ? 'Frente sem folga' : 'Porta sem folga',
-    message: `"${front.part.name}" está a ${fmt(gap, 1)} mm de "${other.name}"; precisa de ${fmt(ctx.gaps.door, 1)} mm para abrir sem raspar.`,
-    metric: `${fmt(gap, 1)} mm (mín. ${fmt(ctx.gaps.door, 1)} mm)`,
+    message: `"${front.part.name}" está a ${formatNumber(gap, 1)} mm de "${other.name}"; precisa de ${formatNumber(ctx.gaps.door, 1)} mm para abrir sem raspar.`,
+    metric: `${formatNumber(gap, 1)} mm (mín. ${formatNumber(ctx.gaps.door, 1)} mm)`,
     part_uids: [front.part.uid, other.uid],
     fix: fixOf('Ajustar folga', shifts),
   }
@@ -105,8 +106,8 @@ function outlineCheck(ctx: Context, front: Front, carcass: Box): Check | null {
     level: 'warning',
     code: 'door_gap',
     title: 'Sem folga na borda',
-    message: `"${front.part.name}" fica a menos de ${fmt(ctx.gaps.edge, 1)} mm da borda do móvel (${where}) e pode raspar no que estiver ao lado.`,
-    metric: `${fmt(smallest, 1)} mm (mín. ${fmt(ctx.gaps.edge, 1)} mm)`,
+    message: `"${front.part.name}" fica a menos de ${formatNumber(ctx.gaps.edge, 1)} mm da borda do móvel (${where}) e pode raspar no que estiver ao lado.`,
+    metric: `${formatNumber(smallest, 1)} mm (mín. ${formatNumber(ctx.gaps.edge, 1)} mm)`,
     part_uids: [front.part.uid],
     fix: fixOf('Ajustar folga', tight.map(e => inward(front.part, e.axis, e.side, ctx.gaps.edge - e.margin))),
   }

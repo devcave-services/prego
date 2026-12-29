@@ -17,15 +17,14 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { useMoney } from '@/composables/useMoney'
 import { presetOf } from '@/domain/material'
-import { currencySymbol } from '@/lib/currency'
-import { formatCurrency, hardwareKindLabels, materialKindLabels, materialUnitLabels } from '@/lib/format'
+import { formatDecimal, hardwareKindLabels, materialKindLabels, materialUnitLabels } from '@/lib/format'
 import { shrinkImage } from '@/lib/images'
 import { HARDWARE_KIND_OPTIONS, materialFamilyOptions } from '@/lib/options'
 import { MaterialImport, missing, NO_COLOR } from '@/modules/materials/MaterialImport'
 import { useMaterialsStore } from '@/stores'
 
-const props = defineProps<{ currency: string }>()
 const open = defineModel<boolean>('open', { required: true })
 
 const materials = useMaterialsStore()
@@ -53,7 +52,7 @@ const expanded = ref<number | null>(null)
 
 const ready = computed(() => (source.value === 'link' ? url.value : source.value === 'text' ? text.value : files.value.length ? 'x' : '').trim() !== '')
 const incomplete = computed(() => chosen.value.length - savable.value.length)
-const symbol = computed(() => currencySymbol(props.currency))
+const { money, symbol } = useMoney()
 
 watch(open, (isOpen) => {
   if (isOpen)
@@ -130,7 +129,7 @@ async function save() {
 function sizeOf(candidate: MaterialCandidate): string {
   const values = [candidate.length_mm, candidate.width_mm, candidate.section_height_mm, candidate.thickness_mm].filter((v): v is number => v != null)
 
-  return values.length ? `${values.map(v => v.toLocaleString('pt-BR')).join(' × ')} mm` : 'sem medidas'
+  return values.length ? `${values.map(value => formatDecimal(value)).join(' × ')} mm` : 'sem medidas'
 }
 
 function setKind(candidate: MaterialCandidate, kind: MaterialKind) {
@@ -268,7 +267,7 @@ function setKind(candidate: MaterialCandidate, kind: MaterialKind) {
                 Já cadastrado
               </Badge>
               <span class="w-24 text-right text-sm tabular-nums">
-                {{ row.candidate.unit_price != null ? formatCurrency(row.candidate.unit_price, currency) : '—' }}
+                {{ row.candidate.unit_price != null ? money(row.candidate.unit_price) : '—' }}
                 <span class="text-muted-foreground block text-[11px]">/ {{ materialUnitLabels[row.candidate.unit] }}</span>
               </span>
             </div>

@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 import { useStorage } from '@vueuse/core'
-import { computed, ref, shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
+import { EditorView } from '@/composables/EditorView'
 
 export type InspectorTab = 'part' | 'details' | 'fastening' | 'analysis' | 'estimate'
 export type SidebarTab = 'pieces' | 'modules' | 'list'
@@ -15,16 +16,8 @@ export interface ViewportHandle {
   surfaceFor: (uid: string, on: 'below' | 'top') => number
 }
 
-/** What the rest of the designer asks of the side panels. */
-export interface LayoutHandle {
-  toggle: (side: 'left' | 'right') => void
-  reveal: (side: 'left' | 'right') => void
-  isOpen: (side: 'left' | 'right') => boolean
-}
-
-/** What the designer shows: tabs, dialogs and the options of the 3D view. */
-export class DesignerView {
-  readonly inspectorTab = ref<InspectorTab>('part')
+/** What the designer shows, with the options of its 3D view. */
+export class DesignerView extends EditorView<InspectorTab, DesignerDialog> {
   /** Remembered, so saving a new furniture (which reopens it) doesn't switch it back. */
   readonly sidebarTab = useStorage<SidebarTab>('designeron:left-tab', 'pieces')
   readonly gizmo = ref<DesignerGizmo>('move')
@@ -35,39 +28,16 @@ export class DesignerView {
   /** The design assistant floats over the 3D view while it's open. */
   readonly assistantOpen: Ref<boolean>
   readonly viewport = shallowRef<ViewportHandle | null>(null)
-  readonly layout = shallowRef<LayoutHandle | null>(null)
-
-  private readonly dialog = ref<DesignerDialog | null>(null)
 
   constructor(assistantOpen: boolean) {
+    super('part')
     this.assistantOpen = ref(assistantOpen)
-  }
-
-  /** Shows a tab of the inspector, bringing the panel back if it's hidden. */
-  inspect(tab: InspectorTab): void {
-    this.inspectorTab.value = tab
-    this.layout.value?.reveal('right')
   }
 
   /** From the tabs about the whole furniture to the one about what was just picked. */
   showSelection(): void {
     if (this.inspectorTab.value === 'details' || this.inspectorTab.value === 'estimate')
       this.inspectorTab.value = 'part'
-  }
-
-  open(dialog: DesignerDialog): void {
-    this.dialog.value = dialog
-  }
-
-  /** For the `v-model:open` of a dialog. */
-  dialogState(dialog: DesignerDialog) {
-    return computed({
-      get: () => this.dialog.value === dialog,
-      set: (open) => {
-        if (open || this.dialog.value === dialog)
-          this.dialog.value = open ? dialog : null
-      },
-    })
   }
 
   frame(): void {

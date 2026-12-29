@@ -3,11 +3,12 @@ use std::collections::HashSet;
 use laravel::http::{Created, NoContent};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::validation::{InvalidInput, Rule, Rules};
+use laravel::validation::{InvalidInput, Rules};
 use schemars::JsonSchema;
 
-use crate::http::middleware::Current;
-use crate::models::{FreeWall, Furniture, House, Light, Member, Placement, Room, SceneModel, SceneObject};
+use crate::http::handlers::references::{fields, only_known, only_own_models};
+use crate::http::middleware::{Current, Visible};
+use crate::models::{FreeWall, Furniture, House, Light, Member, Placement, Room, SceneObject};
 
 /// Shorter than this a wall is a slip of the mouse...
 const MIN_WALL_MM: f64 = 100.0;
@@ -44,21 +45,13 @@ pub struct HouseInput {
 impl HouseInput {
     /// Placements and objects may only use the tenant's own furniture and models.
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let member = Current::of(request)?;
-
-        let rules = (0..self.objects.len()).fold(rules, |rules, index| {
-            rules.field(
-                format!("objects.{index}.model_id"),
-                [Rule::exists(SceneModel::id).filter(SceneModel::owned_by(&member.tenant))],
-            )
+        let tenant = &Current::of(request)?.tenant;
+        let placements = fields("placements", "furniture_id", &self.placements, |placement| {
+            placement.furniture_id
         });
+        let rules = only_known(rules, Furniture::ids_of(tenant), placements).await?;
 
-        Ok((0..self.placements.len()).fold(rules, |rules, index| {
-            rules.field(
-                format!("placements.{index}.furniture_id"),
-                [Rule::exists(Furniture::id).filter(Furniture::owned_by(&member.tenant))],
-            )
-        }))
+        only_own_models(rules, tenant, "objects", &self.objects).await
     }
 }
 
@@ -94,20 +87,16 @@ pub async fn store(
 
 /// Shows one house with its rooms, openings and furniture placements.
 #[mcp::tool(name = "get_house")]
-pub async fn show(Current(member): Current<Member>, house: House) -> laravel::Result<Json<House>> {
-    member.ensure_owns(&house)?;
-
-    Ok(Json(house))
+pub async fn show(Visible(house): Visible<House>) -> Json<House> {
+    Json(house)
 }
 
 /// Replaces a house. Send every field, starting from `get_house`: rooms, walls, lights, placements or objects left out are removed.
 #[mcp::tool(name = "update_house")]
 pub async fn update(
-    Current(member): Current<Member>,
-    mut house: House,
+    Visible(mut house): Visible<House>,
     Valid(input): Valid<HouseInput>,
 ) -> laravel::Result<Json<House>> {
-    member.ensure_owns(&house)?;
     check_walls(&input)?;
 
     update!(house { ..input }).await?;
@@ -115,9 +104,7 @@ pub async fn update(
     Ok(Json(house))
 }
 
-pub async fn destroy(Current(member): Current<Member>, house: House) -> laravel::Result<NoContent> {
-    member.ensure_owns(&house)?;
-
+pub async fn destroy(Visible(house): Visible<House>) -> laravel::Result<NoContent> {
     house.delete().await?;
 
     Ok(NoContent)

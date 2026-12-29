@@ -7,4 +7,4 @@ export { faceAxes, faceName, fastenerDirection, fastenerPoint, onFace, refitted 
 export { MaterialRefit } from './MaterialRefit'
 export { MiterJoin } from './MiterJoin'
 export { GroupStretch } from './GroupStretch'
-export { blankFurniture, DEFAULT_FASTENING, jointKey, normalizeFurniture, toFurnitureInput } from './input'
+export { blankFurniture, jointKey, normalizeFurniture, toFurnitureInput } from './input'

@@ -2,7 +2,7 @@
 #
 # As imagens são construídas no GitHub Actions e publicadas no GHCR; aqui só se
 # faz pull. As migrações correm no arranque da API (ver `api/docker-entrypoint.sh`).
-# Os seeders NÃO: criam a conta demo@martello.test com uma senha pública.
+# Os seeders NÃO: criam a conta demo@martellus.test com uma senha pública.
 #
 # O projeto chamava-se Prego. Os serviços, as imagens (seguem o nome do repositório no
 # GitHub) e o volume mantêm o nome antigo: mudar o do volume perderia os ficheiros
@@ -28,7 +28,7 @@ services:
             # ---------------------------------------------------------------
             # Runtime
             # ---------------------------------------------------------------
-            APP_NAME: ${APP_NAME:-Martello}
+            APP_NAME: ${APP_NAME:-Martellus}
             APP_ENV: production
             # NUNCA `true` em produção: as páginas de erro mostram o pedido inteiro.
             APP_DEBUG: 'false'
@@ -42,7 +42,7 @@ services:
             # falta, em vez de arrancar com uma string vazia.
             # Gerar: docker run --rm ghcr.io/devcave-services/prego-api key:generate --show
             APP_KEY: ${APP_KEY:?defina APP_KEY}
-            # URL pública do site, ex.: https://martello.exemplo.com (sem /api). Em
+            # URL pública do site, ex.: https://martellus.exemplo.com (sem /api). Em
             # produção a API só responde a este host: outro recebe 400.
             APP_URL: ${APP_URL:?defina APP_URL}
 
@@ -70,7 +70,7 @@ services:
             # ---------------------------------------------------------------
             # E-mail (convites e troca de senha), pelo Resend. Com `log` nada é
             # enviado. O remetente tem de ser de um domínio verificado no Resend.
-            # Testar: `martello-api mail:test voce@exemplo.com` no contentor.
+            # Testar: `martellus-api mail:test voce@exemplo.com` no contentor.
             # ---------------------------------------------------------------
             MAIL_MAILER: ${MAIL_MAILER:-log}
             MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}

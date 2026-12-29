@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { Material, MaterialKind } from '@/types'
-import { Check, ChevronsUpDown, Search, Sparkles } from '@lucide/vue'
+import { Check, ChevronsUpDown, Sparkles } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import ColorSwatch from '@/components/ColorSwatch.vue'
+import SearchField from '@/components/SearchField.vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { useMoney } from '@/composables/useMoney'
 import { MaterialSpec } from '@/domain/material'
-import { formatCurrency, materialKindLabels, materialUnitLabels } from '@/lib/format'
+import { materialKindLabels, materialUnitLabels } from '@/lib/format'
 import { MATERIAL_KIND_OPTIONS, optionOf } from '@/lib/options'
 import { matches } from '@/lib/text'
 
@@ -22,14 +23,13 @@ const props = withDefaults(defineProps<{
   /** Offers a first card that clears the choice (model becomes null). */
   emptyLabel?: string
   emptyHint?: string
-  currency?: string
   disabled?: boolean
 }>(), {
   title: 'Escolher material',
-  currency: 'EUR',
 })
 
 const model = defineModel<number | null>({ required: true })
+const { money } = useMoney()
 const open = ref(false)
 const query = ref('')
 
@@ -81,10 +81,7 @@ defineExpose({ open: () => (open.value = true) })
         </DialogDescription>
       </DialogHeader>
 
-      <div v-if="materials.length > 6" class="relative">
-        <Search class="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-        <Input v-model="query" placeholder="Buscar por nome, tipo ou família…" class="pl-8" autofocus />
-      </div>
+      <SearchField v-if="materials.length > 6" v-model="query" placeholder="Buscar por nome, tipo ou família…" aria-label="Buscar material" autofocus />
 
       <div class="-mx-1 grid max-h-[60vh] gap-4 overflow-y-auto px-1 pb-1">
         <button
@@ -122,7 +119,7 @@ defineExpose({ open: () => (open.value = true) })
                 <span class="block truncate text-sm font-medium">{{ m.name }}</span>
                 <span class="text-muted-foreground block truncate text-xs">{{ detail(m) }}</span>
                 <span class="text-muted-foreground block text-xs tabular-nums">
-                  {{ formatCurrency(Number(m.unit_price), currency) }} / {{ materialUnitLabels[m.unit] }}
+                  {{ money(Number(m.unit_price)) }} / {{ materialUnitLabels[m.unit] }}
                   <span :class="m.stock_quantity ? '' : 'text-amber-600 dark:text-amber-400'">· {{ m.stock_quantity }} em estoque</span>
                 </span>
               </span>

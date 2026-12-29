@@ -1,11 +1,11 @@
 <script setup lang="ts" generic="T extends string">
 import type { Option } from '@/lib/options'
-import { ChevronsUpDown, Search, Sparkles } from '@lucide/vue'
+import { ChevronsUpDown, Sparkles } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import OptionGrid from '@/components/editor/OptionGrid.vue'
+import SearchField from '@/components/SearchField.vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { matches } from '@/lib/text'
 
 /**
@@ -67,10 +67,7 @@ defineExpose({ open: () => (open.value = true) })
         </DialogDescription>
       </DialogHeader>
 
-      <div v-if="searchable" class="relative">
-        <Search class="text-muted-foreground absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
-        <Input v-model="query" placeholder="Buscar…" class="pl-10" autofocus />
-      </div>
+      <SearchField v-if="searchable" v-model="query" placeholder="Buscar…" aria-label="Buscar" autofocus />
 
       <div class="-mx-1 grid max-h-[60vh] gap-4 overflow-y-auto px-1 pb-1">
         <OptionGrid

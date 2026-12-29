@@ -1,0 +1,82 @@
+name: CI
+
+# Corre em cada pull request e antes de cada deploy (ver `build-deploy.yml`).
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: martellus
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/martellus
+    steps:
+      - uses: actions/checkout@v7
+
+      # A versão do `api/Dockerfile`: um clippy mais novo não pode travar o deploy.
+      - uses: dtolnay/rust-toolchain@1.100
+        with:
+          components: rustfmt, clippy
+
+      - run: cargo fmt --all --check
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: api
+          cache-on-failure: true
+
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - run: cargo test
+
+  web:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project: [front, site]
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ matrix.project }}/package-lock.json
+
+      - run: npm ci
+
+      # Inclui a verificação de tipos.
+      - run: npm run build
+
+      - run: npm test --if-present

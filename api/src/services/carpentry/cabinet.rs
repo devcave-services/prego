@@ -1,12 +1,11 @@
 use super::assembly::{Assembly, Cut};
-use super::carpenter::MAX_PARTS;
 use super::drawer::Drawer;
 use super::formula::{Formula, FormulaError, Scope};
 use super::kit::{Kit, KitError, Panel};
 use super::recipe::{CabinetTop, Column, Row, RowFront};
 use crate::models::{HingeEdge, PartRole};
 use crate::support::geometry::round;
-use crate::support::rules::RULES;
+use crate::support::rules::{MAX_PARTS, RULES};
 
 /// Shelves on pins stay this far behind the front, so doors close.
 pub const SHELF_SETBACK_MM: f64 = 20.0;

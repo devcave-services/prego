@@ -44,11 +44,9 @@ impl Tenant {
 
     /// Whether there is anything people made in it.
     pub async fn has_records(&self) -> laravel::Result<bool> {
-        let furniture = Furniture::query().filter(Furniture::owned_by(self)).count().await?;
-        let houses = House::query().filter(House::owned_by(self)).count().await?;
-        let materials = Material::query().filter(Material::owned_by(self)).count().await?;
-
-        Ok(furniture + houses + materials > 0)
+        Ok(Furniture::query().filter(Furniture::owned_by(self)).exists().await?
+            || House::query().filter(House::owned_by(self)).exists().await?
+            || Material::query().filter(Material::owned_by(self)).exists().await?)
     }
 }
 
@@ -87,14 +85,14 @@ impl Membership {
             return Ok(false);
         }
 
-        let others = Self::query()
+        let has_others = Self::query()
             .filter(Self::tenant_id.eq(self.tenant_id))
             .filter(Self::role.eq(MemberRole::Owner))
             .filter(Self::id.ne(self.id))
-            .count()
+            .exists()
             .await?;
 
-        Ok(others == 0)
+        Ok(!has_others)
     }
 
     /// Takes the person out of the tenant, along with the programs they connected to it.
@@ -159,22 +157,9 @@ impl Member {
             .find(|member| tenant_id.is_none_or(|id| member.tenant.id == id)))
     }
 
-    /// Fails with a `404` for another tenant's record, so nobody learns it exists.
-    pub fn ensure_owns(&self, record: &impl TenantRecord) -> laravel::Result<()> {
-        self.access_to(record.tenant_id() == Some(self.tenant.id))
-    }
-
-    /// The same, but shared records are for everyone to see.
-    pub fn ensure_sees(&self, record: &impl TenantRecord) -> laravel::Result<()> {
-        self.access_to(record.tenant_id().is_none_or(|id| id == self.tenant.id))
-    }
-
-    fn access_to(&self, allowed: bool) -> laravel::Result<()> {
-        if !allowed {
-            laravel::abort!(404);
-        }
-
-        Ok(())
+    /// Whether a record is the tenant's or everybody's.
+    pub fn sees(&self, record: &impl TenantRecord) -> bool {
+        record.tenant_id().is_none_or(|id| id == self.tenant.id)
     }
 
     /// Fails for people who don't manage the tenant.
@@ -205,6 +190,10 @@ macro_rules! tenant_owned {
             impl $model {
                 pub fn owned_by(tenant: &$crate::models::Tenant) -> laravel::db::Condition {
                     $model::tenant_id.eq(tenant.id)
+                }
+
+                pub async fn ids_of(tenant: &$crate::models::Tenant) -> laravel::Result<Vec<i64>> {
+                    Self::query().filter(Self::owned_by(tenant)).pluck($model::id).await
                 }
             }
         )+

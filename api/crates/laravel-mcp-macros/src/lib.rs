@@ -161,7 +161,8 @@ fn arguments(handler: &ItemFn) -> syn::Result<Arguments<'_>> {
         match (extractor.ident.to_string().as_str(), inner(&extractor.arguments)) {
             ("Valid" | "Json", Some(input)) => arguments.body = Some(input),
             ("Query", Some(input)) => arguments.query = Some(input),
-            ("Bound", Some(model)) => arguments.models.push(model),
+            // `Visible` is the application's own `Bound`, which also checks whose the record is...
+            ("Bound" | "Visible", Some(model)) => arguments.models.push(model),
             ("Params", _) => {
                 return Err(Error::new_spanned(
                     &argument.ty,

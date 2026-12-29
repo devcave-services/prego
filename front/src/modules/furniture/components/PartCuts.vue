@@ -11,6 +11,8 @@ import { AngledCuts } from '@/domain/production'
 import { ownBox, steepestAngle } from '@/engine'
 import { edgeAxis } from '@/engine/doors'
 import { PART_FACE_OPTIONS } from '@/lib/options'
+import { clamp } from '@/lib/numbers'
+import { LIMITS } from '@/engine/rules'
 
 /** The ends (and, on sheets, the edges) of the part that can be sawn at an angle. */
 const props = defineProps<{
@@ -55,7 +57,7 @@ function put(end: HingeEdge, change: Partial<PartCut> | null) {
 
   const next = { end, long_side: current?.long_side ?? usualLongSide(end), angle_deg: current?.angle_deg ?? 45, ...change }
   const limit = Math.floor(steepestAngle(ownBox(props.part), next) * 10) / 10
-  emit('update', [...others, { ...next, angle_deg: Math.min(Math.max(next.angle_deg, 1), Math.max(limit, 1)) }])
+  emit('update', [...others, { ...next, angle_deg: clamp(next.angle_deg, LIMITS.cut_min_deg, Math.max(limit, LIMITS.cut_min_deg)) }])
 }
 
 /** The same side as the other end, as in a frame; else the wider way across the part. */
@@ -97,10 +99,10 @@ function usualLongSide(end: HingeEdge): HingeEdge {
           :model-value="end.cut.angle_deg"
           label="Ângulo"
           suffix="°"
-          :min="1"
-          :max="80"
+          :min="LIMITS.cut_min_deg"
+          :max="LIMITS.cut_max_deg"
           :step="0.5"
-          @update:model-value="value => value !== null && value >= 1 && put(end.value, { angle_deg: value })"
+          @update:model-value="value => put(end.value, { angle_deg: value })"
         />
         <div class="grid min-w-0 flex-1 gap-1.5">
           <span class="text-muted-foreground text-xs">Lado mais comprido</span>

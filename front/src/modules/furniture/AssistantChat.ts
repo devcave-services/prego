@@ -28,8 +28,7 @@ export interface AssistantChatHost {
   /** The assistant changed the furniture: apply it to the editor. */
   applyDraft: (furniture: FurnitureInput) => void
   onTurnStart?: () => void
-  /** `changed`: whether the turn sent at least one new draft. */
-  onTurnEnd?: (changed: boolean) => void
+  onTurnEnd?: () => void
 }
 
 /** The calls the chat makes (an `AssistantClient`, or a fake in tests). */
@@ -128,7 +127,7 @@ export class AssistantChat {
     finally {
       this.controller = null
       this.working.value = false
-      this.host.onTurnEnd?.(turn.changed)
+      this.host.onTurnEnd?.()
     }
   }
 
@@ -158,9 +157,6 @@ export class AssistantChat {
 
 /** Folds the events of one turn into the assistant's reply. */
 export class TurnPlayback {
-  /** Whether the assistant sent at least one new draft. */
-  changed = false
-
   private readonly reply: ChatMessage
   /** Text that comes after a tool call starts a new paragraph. */
   private breakBeforeText = false
@@ -190,9 +186,6 @@ export class TurnPlayback {
           action.state = event.ok ? 'ok' : 'failed'
         break
       }
-      case 'draft':
-        this.changed = true
-        break
       case 'done':
         reply.state = 'done'
         break

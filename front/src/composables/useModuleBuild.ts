@@ -19,8 +19,8 @@ type SizeKey = typeof SIZE_FIELDS[number]['key']
 /** What people choose about a module with a recipe. */
 export type ModuleChoice = Pick<BuiltModule, SizeKey | 'material_id' | 'back_material_id'> & { params: Record<string, number> }
 
-/** While a size is being typed there's no need to build every digit. */
-const TYPING_MS = 250
+/** An arrow held down goes through many sizes; only the last one needs building. */
+const SETTLE_MS = 250
 
 /**
  * A module being made to size: the choices, what the API builds from them and
@@ -100,7 +100,7 @@ export function useModuleBuild(module: Ref<BuiltModule | null>, open: Ref<boolea
     choice.value = startingFrom(module.value)
     void run()
   }, { immediate: true })
-  watchDebounced(choice, run, { deep: true, debounce: TYPING_MS })
+  watchDebounced(choice, run, { deep: true, debounce: SETTLE_MS })
 
   return { choice, params, result, error, problems, building, least, input }
 }

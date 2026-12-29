@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { ViewportHandle } from '@/modules/furniture/designer/DesignerView'
 import type { FurniturePart, PartFastener } from '@/types'
-import { computed } from 'vue'
 import { useDesigner } from '@/modules/furniture/designer/Designer'
 import { TEST_LOAD_KG } from '@/modules/furniture/designer/useFurnitureMotion'
 import { useMaterialsStore } from '@/stores'
@@ -14,11 +13,9 @@ const { draft, doc, objects, view, selection, analysis, parts, motion } = design
 const { fasteners, dimensions, xray, magnet, gizmo } = view
 const { uids: selectedUids } = selection.parts
 const { objectUid, highlighted } = selection
-const { report, levels, markers, mechanisms, fixingDesigner } = analysis
-const { active: testing, physics, loaded, push, hold, frames, values, transforms, simulation, statics, blockers, focus, physicsState, readout } = motion
+const { report, levels, markers, fixingDesigner } = analysis
+const { active: testing, frames, values, transforms, simulation, statics } = motion
 const materials = useMaterialsStore()
-
-const automatic = computed(() => new Set(mechanisms.value.filter(m => m.auto).map(m => m.uid)))
 
 function designFixing(uid: string, fastener: PartFastener) {
   const part = doc.value.part(uid)
@@ -67,33 +64,11 @@ function replaceParts(changed: FurniturePart[]) {
     @resize="replaceParts"
     @put-fixing="(uid, fastener) => parts.putFixing(uid, fastener)"
     @select-fixing="uid => selection.selectFixing(uid)"
-    @gesture="active => designer.gesture(active)"
+    @gesture="active => designer.editor.gesture(active)"
     @drag="motion.move"
   >
     <template #overlay>
-      <MotionPanel
-        v-if="testing"
-        v-model:physics="physics"
-        v-model:loaded="loaded"
-        v-model:push="push"
-        v-model:hold="hold"
-        :frames="frames"
-        :values="values"
-        :blockers="blockers"
-        :auto="automatic"
-        :focus="focus"
-        :statics="statics"
-        :physics-state="physicsState"
-        :readout="readout"
-        :mounting="draft.mounting"
-        :load-kg="TEST_LOAD_KG"
-        @move="motion.move"
-        @open-all="motion.openAll"
-        @close-all="motion.closeAll"
-        @reset="motion.reset"
-        @focus="uid => focus = uid"
-        @close="testing = false"
-      />
+      <MotionPanel v-if="testing" />
     </template>
   </FurnitureViewport>
 </template>

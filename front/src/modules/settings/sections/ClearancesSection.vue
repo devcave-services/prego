@@ -25,24 +25,22 @@ const LOAD_FIELDS: Record<LoadProfile, 'light_load_kg_m2' | 'medium_load_kg_m2' 
       </CardHeader>
       <CardContent class="grid gap-4 sm:grid-cols-3">
         <NumberField
-          :model-value="form.door_gap_mm"
+          v-model="form.door_gap_mm"
           label="Entre portas e frentes"
           suffix="mm"
           :min="0"
           :max="20"
           :step="0.5"
           data-testid="door-gap"
-          @update:model-value="value => form.door_gap_mm = Math.min(20, Math.max(0, value ?? 0))"
         />
         <NumberField
-          :model-value="form.edge_gap_mm"
+          v-model="form.edge_gap_mm"
           label="Na borda do móvel"
           suffix="mm"
           :min="0"
           :max="20"
           :step="0.5"
           data-testid="edge-gap"
-          @update:model-value="value => form.edge_gap_mm = Math.min(20, Math.max(0, value ?? 0))"
         />
         <p class="text-muted-foreground text-xs sm:col-span-3">
           A folga da corrediça é de cada gaveta: defina em "Folga mínima horizontal", na peça da paleta ou no Movimento da gaveta (padrão 12,7 mm).
@@ -61,13 +59,12 @@ const LOAD_FIELDS: Record<LoadProfile, 'light_load_kg_m2' | 'medium_load_kg_m2' 
         <NumberField
           v-for="option in LOAD_PROFILE_OPTIONS"
           :key="option.value"
-          :model-value="form[LOAD_FIELDS[option.value]]"
+          v-model="form[LOAD_FIELDS[option.value]]"
           :label="option.hint ?? option.label"
           suffix="kg/m²"
           :min="1"
           :max="1000"
           :data-testid="`load-${option.value}`"
-          @update:model-value="value => form[LOAD_FIELDS[option.value]] = Math.min(1000, Math.max(1, value ?? 1))"
         />
       </CardContent>
     </Card>

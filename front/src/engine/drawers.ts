@@ -3,7 +3,8 @@ import type { Context } from './context'
 import type { Front } from './gaps'
 import type { Contact } from './geometry'
 import type { Box, Check, FaceShift, Joint, ResolvedMechanism, SlideRail } from './types'
-import { capacityOf, DRAWER_ROLES, fmt, isMoving, roleOf } from './context'
+import { formatNumber } from '@/lib/format'
+import { capacityOf, DRAWER_ROLES, isMoving, roleOf } from './context'
 import { CONTACT_TOLERANCE_MM, extent, overlapOn, thicknessAxis, union } from './geometry'
 import { joint } from './joints'
 import { screwLine, slideLine } from './joints/hardwareLines'
@@ -57,8 +58,8 @@ export function designDrawers(ctx: Context, contacts: Contact[]): { joints: Join
         level: 'error',
         code: 'drawer_slide',
         title: 'Gaveta sem corrediças',
-        message: `"${name}" precisa de uma lateral de cada lado (a ~${fmt(clearance, 1)} mm) para montar as corrediças.`,
-        hint: `Deixe a caixa da gaveta ${fmt(clearance * 2, 1)} mm mais estreita que o vão entre as laterais.`,
+        message: `"${name}" precisa de uma lateral de cada lado (a ~${formatNumber(clearance, 1)} mm) para montar as corrediças.`,
+        hint: `Deixe a caixa da gaveta ${formatNumber(clearance * 2, 1)} mm mais estreita que o vão entre as laterais.`,
         part_uids: uids,
       })
       continue
@@ -87,7 +88,7 @@ export function designDrawers(ctx: Context, contacts: Contact[]): { joints: Join
         fastener: slideLine(length),
         extras: [screwLine(3.5, 16, 12)],
         markers: [marker((left.box.max[0] + bodyBox.min[0]) / 2)],
-        notes: [`Par de corrediças de ${fmt(slideLength)} mm para "${name}"; 3 parafusos em cada trilho.`],
+        notes: [`Par de corrediças de ${formatNumber(slideLength)} mm para "${name}"; 3 parafusos em cada trilho.`],
       }),
       joint({
         id: `slides:${uids[0]}:right`,
@@ -107,16 +108,16 @@ export function designDrawers(ctx: Context, contacts: Contact[]): { joints: Join
 
     const tight = Math.min(left.gap, right.gap) < clearance - RULES.gap_tolerance_mm
     if (tight || Math.max(left.gap, right.gap) > clearance + CLEARANCE_SLACK_MM) {
-      const gaps = `${fmt(Math.max(0, left.gap), 1)} mm à esquerda e ${fmt(Math.max(0, right.gap), 1)} mm à direita`
+      const gaps = `${formatNumber(Math.max(0, left.gap), 1)} mm à esquerda e ${formatNumber(Math.max(0, right.gap), 1)} mm à direita`
       checks.push({
         id: `slide-gap:${uids[0]}`,
         level: 'warning',
         code: 'drawer_slide',
         title: tight ? 'Sem espaço para a corrediça' : 'Vão grande para a corrediça',
         message: tight
-          ? `"${name}" deixa ${gaps}; a corrediça precisa de ${fmt(clearance, 1)} mm de cada lado.`
-          : `"${name}" deixa ${gaps}; com mais de ${fmt(clearance, 1)} mm a corrediça só alcança com calço.`,
-        metric: `${fmt(tight ? Math.min(left.gap, right.gap) : Math.max(left.gap, right.gap), 1)} mm (folga mínima ${fmt(clearance, 1)} mm)`,
+          ? `"${name}" deixa ${gaps}; a corrediça precisa de ${formatNumber(clearance, 1)} mm de cada lado.`
+          : `"${name}" deixa ${gaps}; com mais de ${formatNumber(clearance, 1)} mm a corrediça só alcança com calço.`,
+        metric: `${formatNumber(tight ? Math.min(left.gap, right.gap) : Math.max(left.gap, right.gap), 1)} mm (folga mínima ${formatNumber(clearance, 1)} mm)`,
         part_uids: uids,
         fix: {
           label: 'Ajustar caixa às corrediças',
@@ -131,7 +132,7 @@ export function designDrawers(ctx: Context, contacts: Contact[]): { joints: Join
         level: 'warning',
         code: 'drawer_slide',
         title: 'Gaveta rasa',
-        message: `"${name}" tem ${fmt(depth)} mm de profundidade; a menor corrediça comum tem ${fmt(ctx.standards.hardware.lengths('slide')[0] ?? 0)} mm.`,
+        message: `"${name}" tem ${formatNumber(depth)} mm de profundidade; a menor corrediça comum tem ${formatNumber(ctx.standards.hardware.lengths('slide')[0] ?? 0)} mm.`,
         part_uids: uids,
       })
     }
@@ -142,8 +143,8 @@ export function designDrawers(ctx: Context, contacts: Contact[]): { joints: Join
         level: 'warning',
         code: 'drawer_slide',
         title: 'Curso maior que a corrediça',
-        message: `"${name}" está configurada para abrir ${fmt(mechanism.limit)} mm, mas a corrediça que cabe tem ${fmt(slideLength)} mm.`,
-        metric: `${fmt(mechanism.limit)} mm / ${fmt(slideLength)} mm`,
+        message: `"${name}" está configurada para abrir ${formatNumber(mechanism.limit)} mm, mas a corrediça que cabe tem ${formatNumber(slideLength)} mm.`,
+        metric: `${formatNumber(mechanism.limit)} mm / ${formatNumber(slideLength)} mm`,
         hint: 'Reduza o curso na aba Peça ou aprofunde a gaveta.',
         part_uids: uids,
       })
@@ -157,8 +158,8 @@ export function designDrawers(ctx: Context, contacts: Contact[]): { joints: Join
         level: 'warning',
         code: 'drawer_slide',
         title: 'Gaveta pesada para a corrediça',
-        message: `"${name}" pode chegar a ~${fmt(load)} kg; o par de corrediças aguenta ~${fmt(rating)} kg.`,
-        metric: `${fmt(load)} kg / ${fmt(rating)} kg`,
+        message: `"${name}" pode chegar a ~${formatNumber(load)} kg; o par de corrediças aguenta ~${formatNumber(rating)} kg.`,
+        metric: `${formatNumber(load)} kg / ${formatNumber(rating)} kg`,
         hint: 'Use corrediça reforçada (45 kg) ou divida em gavetas menores.',
         part_uids: uids,
       })

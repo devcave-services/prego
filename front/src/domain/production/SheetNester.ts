@@ -1,3 +1,6 @@
+import { round } from '@/lib/numbers'
+
+
 /** A piece to cut from a sheet or bar, in millimetres. */
 export interface CutPiece {
   /** Unique per piece; a part split into several pieces gets one per piece. */
@@ -300,8 +303,4 @@ function intersects(a: Rect, b: Rect): boolean {
 function contains(outer: Rect, inner: Rect): boolean {
   return inner.x >= outer.x - EPSILON && inner.y >= outer.y - EPSILON
     && inner.x + inner.w <= outer.x + outer.w + EPSILON && inner.y + inner.h <= outer.y + outer.h + EPSILON
-}
-
-function round(value: number): number {
-  return Math.round(value * 10) / 10
 }

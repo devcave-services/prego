@@ -150,5 +150,6 @@ describe('the sideboard of the website', () => {
 
   it('is on the site as the application works it out', async () => {
     await expect(`${JSON.stringify(showcase(), null, 1)}\n`).toMatchFileSnapshot('../../../site/src/scene/showcase.json')
+    await expect(`${JSON.stringify(showcase().totals, null, 1)}\n`).toMatchFileSnapshot('../../../site/src/scene/totals.json')
   })
 })

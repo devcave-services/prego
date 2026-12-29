@@ -1,5 +1,6 @@
 import type { ViewportPalette } from './theme'
 import type { Ref } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -207,6 +208,9 @@ export function useThreeViewport(container: Ref<HTMLElement | null>) {
     if (moved <= CLICK_TOLERANCE_PX)
       clickHandlers.forEach(handler => handler(event))
   }
+
+  // A number still being typed belongs to what's selected now, not to what this click is about to pick or drag...
+  useEventListener(container, 'pointerdown', () => (document.activeElement as HTMLElement | null)?.blur(), { capture: true })
 
   onMounted(() => {
     container.value?.appendChild(renderer.domElement)

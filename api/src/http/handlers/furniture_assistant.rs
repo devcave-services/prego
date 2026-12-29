@@ -3,7 +3,7 @@ use laravel::http::sse::EventStream;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::middleware::Current;
+use crate::http::middleware::{Current, Visible};
 use crate::models::{AssistantConversation, Furniture, FurnitureModule, Member, Setting};
 use crate::services::assistant::{self, Assistant, FurnitureDraft, Turn};
 use crate::services::carpentry::Supplies;
@@ -22,12 +22,9 @@ pub struct AssistantMessage {
 }
 
 pub async fn show(
-    Current(member): Current<Member>,
-    furniture: Furniture,
+    Visible(furniture): Visible<Furniture>,
     assistant: Inject<Assistant>,
 ) -> laravel::Result<Json<Value>> {
-    member.ensure_owns(&furniture)?;
-
     let messages = AssistantConversation::find_for(&furniture)
         .await?
         .map(|conversation| assistant::transcript(&conversation))
@@ -42,11 +39,10 @@ pub async fn show(
 
 pub async fn store(
     Current(member): Current<Member>,
-    furniture: Furniture,
+    Visible(furniture): Visible<Furniture>,
     assistant: Inject<Assistant>,
     Valid(input): Valid<AssistantMessage>,
 ) -> laravel::Result<EventStream> {
-    member.ensure_owns(&furniture)?;
     if !assistant.is_configured() {
         return Err(laravel::abort_with(
             503,
@@ -71,9 +67,7 @@ pub async fn store(
     }))
 }
 
-pub async fn destroy(Current(member): Current<Member>, furniture: Furniture) -> laravel::Result<NoContent> {
-    member.ensure_owns(&furniture)?;
-
+pub async fn destroy(Visible(furniture): Visible<Furniture>) -> laravel::Result<NoContent> {
     if let Some(conversation) = AssistantConversation::find_for(&furniture).await? {
         conversation.delete().await?;
     }

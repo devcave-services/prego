@@ -19,7 +19,7 @@ const { isMobile } = useSidebar()
           <span v-if="auth.invitations.length" class="border-sidebar absolute -top-1 -right-1 size-3 rounded-full border-2 bg-brand-tertiary" title="Você tem convites" />
         </div>
         <div class="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
-          <span class="truncate text-lg leading-5 font-bold tracking-tight">Martello</span>
+          <span class="truncate text-lg leading-5 font-bold tracking-tight">Martellus</span>
           <span class="text-sidebar-foreground/70 truncate text-xs" data-testid="current-tenant">{{ auth.tenant?.name }}</span>
         </div>
         <ChevronsUpDown class="mr-1 ml-auto size-4 group-data-[collapsible=icon]:hidden" />

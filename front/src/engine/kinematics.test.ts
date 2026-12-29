@@ -122,6 +122,20 @@ describe('kinematics', () => {
     expect(result.value).toBeLessThan(60)
   })
 
+  it('stops a lid at the wall, unless it already starts past it', () => {
+    const lidAt = (z: number) => {
+      const lid = part('Tampa', [600, 15, 300], [0, 400, z], 'door')
+      const parts = [part('Lateral', [15, 400, 300], [0, 0, 0]), lid]
+      const analysis = analyze({ parts, mechanisms: [hinge(lid, 'back', 120)] })
+
+      return sweep(createMotionScene(parts, analysis.mechanisms, 'floor_wall'), analysis.mechanisms[0]!.uid, 0, 120, new Map())
+    }
+
+    expect(lidAt(0).blocker).toBe('a parede')
+    expect(lidAt(0).value).toBeLessThan(120)
+    expect(lidAt(-10)).toEqual({ value: 120, blocker: null })
+  })
+
   it('pulls a drawer out up to its slide length', () => {
     const nightstand = furnitureExample('Criado-mudo 2 gavetas')
     const analysis = analyze(nightstand)

@@ -1,6 +1,7 @@
 import type { FurnitureInput, FurniturePart, Material, PartRole } from '@/types'
 import { NO_ROTATION } from '@/engine/rotation'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_FASTENING } from '@/engine/rules'
 import { furnitureExample } from '@/test/fixtures/catalog'
 import { furnitureSeed } from '@/test/fixtures/furniture'
 import { MDF_BACK_6, MDF_WHITE_15, materialsSeed } from '@/test/fixtures/materials'
@@ -95,6 +96,23 @@ describe('joints', () => {
 
     expect(analysis.joints.find(j => j.method === 'dowels')?.fastener).toMatchObject({ kind: 'dowel', quantity: 3 })
     expect(analysis.checks.map(c => c.code)).toContain('butt_joint')
+  })
+
+  it('keeps dowels inside the parts, deeper into the edge than into a thin side', () => {
+    const parts = box()
+    const { joints } = analyzeFurniture({ parts, mounting: 'floor', load_profile: 'light', fastening: { ...DEFAULT_FASTENING, wood_method: 'dowels' } }, materials, analysisSeed)
+    const dowels = joints.filter(j => j.method === 'dowels')
+    const [left, right] = [Math.min(...parts.map(p => p.x_mm)), Math.max(...parts.map(p => p.x_mm + p.width_mm))]
+
+    expect(dowels.length).toBeGreaterThan(0)
+    for (const { level, fastener, markers } of dowels) {
+      expect(level).toBe('ok')
+      expect(fastener?.spec).toContain('30')
+      for (const { head, tip } of markers) {
+        expect(Math.min(head[0], tip[0])).toBeGreaterThan(left)
+        expect(Math.max(head[0], tip[0])).toBeLessThan(right)
+      }
+    }
   })
 })
 

@@ -5,12 +5,14 @@ import { FloorPlan } from './FloorPlan'
 import { Footprint, normalizeAngle } from './geometry'
 import { HouseAnalyzer } from './HouseAnalyzer'
 import { WALL_THICKNESS_MM } from './Wall'
+import { clamp } from '@/lib/numbers'
 
 /** Where a furniture can go: a point of the plan, which way it faces, and the room it's in. */
 export type Spot = Pick<Placement, 'x_mm' | 'z_mm' | 'rotation_deg' | 'room_uid'>
 
-/** Spacing of the candidate spots tried by `freeSpot`. */
+/** Spacing of the candidate spots tried by `freeSpot`, and how many it tries. */
 const SPOT_STEP_MM = 100
+const MOST_SPOTS = 600
 
 export interface ConstrainedPosition {
   x_mm: number
@@ -60,7 +62,7 @@ export class PlacementConstraints {
   }
 
   /** Turns the furniture to face into the room and slides its back onto the nearest wall. */
-  againstNearestWall(uid: string): Pick<Placement, 'x_mm' | 'z_mm' | 'rotation_deg' | 'room_uid'> | null {
+  againstNearestWall(uid: string): Spot | null {
     const item = this.plan.find(uid)
     const room = item && this.plan.roomOf(item)
     if (!item || !room)
@@ -72,7 +74,7 @@ export class PlacementConstraints {
     const along = wall.horizontal ? center.x : center.z
     const lo = wall.start + WALL_THICKNESS_MM + half
     const hi = wall.end - WALL_THICKNESS_MM - half
-    const clamped = lo <= hi ? Math.min(Math.max(along, lo), hi) : (wall.start + wall.end) / 2
+    const clamped = lo <= hi ? clamp(along, lo, hi) : (wall.start + wall.end) / 2
     const target = wall.point(clamped, wall.innerLine + wall.sign * (item.furniture.depth_mm / 2))
 
     return { x_mm: Math.round(target.x), z_mm: Math.round(target.z), rotation_deg: normalizeAngle(wall.facingDeg), room_uid: room.uid }
@@ -84,7 +86,7 @@ export class PlacementConstraints {
    * along the walls or anywhere on the floor for the rest. Null when the room
    * has no such spot (it's full, or the furniture is too big).
    */
-  freeSpot(uid: string, analyzer = new HouseAnalyzer(), maxTries = 600): Spot | null {
+  freeSpot(uid: string): Spot | null {
     const item = this.plan.find(uid)
     const room = item && (this.plan.roomOf(item) ?? this.plan.room(item.placement.room_uid))
     if (!item || !room)
@@ -97,10 +99,11 @@ export class PlacementConstraints {
       ...this.wallSpots(item, room),
     ].sort((a, b) => Math.hypot(a.x_mm - origin.x, a.z_mm - origin.z) - Math.hypot(b.x_mm - origin.x, b.z_mm - origin.z))
 
+    const analyzer = new HouseAnalyzer()
     const furniture = new Map(this.plan.placed.map(p => [p.furniture.id, p.furniture]))
     const placements = this.plan.placed.map(p => p.placement)
 
-    for (const spot of candidates.slice(0, maxTries)) {
+    for (const spot of candidates.slice(0, MOST_SPOTS)) {
       const trial = new FloorPlan({ rooms: this.plan.rooms, walls: this.plan.looseWalls.map(w => w.wall), placements: placements.map(p => (p.uid === uid ? { ...p, ...spot } : p)) }, furniture)
       const { issues } = analyzer.analyze(trial)
       if (!issues.some(issue => issue.level !== 'info' && issue.placement_uids.includes(uid)))

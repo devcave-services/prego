@@ -70,7 +70,7 @@ pub fn constant<T: JsonSchema + Serialize>(name: &str, value: &T) -> serde_json:
             literal(&value[field])
         );
     }
-    text.push_str("}\n");
+    text.push_str("} as const\n");
 
     Ok(text)
 }

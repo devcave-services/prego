@@ -2,17 +2,24 @@ use laravel::db::{self, Json};
 use laravel::model::{create, update};
 use laravel::numeric::Decimal;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    Accessory, Furniture, FurnitureCategory, HardwareKind, HingeEdge, House, Light, LightKind, LoadProfile, Material,
-    MaterialFamily, MaterialKind, MaterialTexture, MaterialUnit, Mechanism, MechanismKind, Mounting, Opening,
-    OpeningHinge, OpeningKind, OpeningSwing, Part, PartRole, PartRotation, PartTemplate, PieceCategory, Placement,
-    Room, RoomPurpose, SectionShape, TemplatePlacement, Tenant, TexturePreset, Wall, new_key,
+    Accessory, Furniture, FurnitureCategory, HardwareKind, House, Light, LightKind, LoadProfile, Material,
+    MaterialFamily, MaterialKind, MaterialTexture, MaterialUnit, Mounting, Opening, OpeningHinge, OpeningKind,
+    OpeningSwing, Part, PartRole, PartRotation, PartTemplate, PieceCategory, Placement, Room, RoomPurpose,
+    SectionShape, TemplatePlacement, Tenant, TexturePreset, Wall, new_key,
 };
+use crate::services::carpentry::{KitChoice, Order, Recipe, Supplies};
 
 /// Thickness of the usual white PVC edge tape.
 const EDGE_TAPE_MM: f64 = 0.45;
+
+#[derive(Deserialize)]
+struct StockModule {
+    key: String,
+    recipe: Recipe,
+}
 
 /// How many records the example workshop added.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, JsonSchema)]
@@ -161,11 +168,83 @@ pub async fn workshop(tenant: &Tenant) -> laravel::Result<Workshop> {
         })
         .await?;
 
-        let bookcase = bookcase(tenant, &white, &back).await?;
-        let niche = niche(tenant, &freijo).await?;
-        let wardrobe = wardrobe(tenant, &white, &back, &hinge, &handle).await?;
+        let supplies = Supplies::of(tenant).await?;
+        let made_of = |material: &Material| KitChoice {
+            main: Some(material.id),
+            back: Some(back.id),
+            tube: Some(square_tube.id),
+        };
+        let assembly = supplies.build(
+            &recipe("bookcase")?,
+            &order([800.0, 1800.0, 300.0], &[("columns", 1.0), ("shelves", 3.0)]),
+            made_of(&white),
+        )?;
+        let bookcase = create!(Furniture {
+            tenant_id: tenant.id,
+            name: "Estante 3 prateleiras",
+            category: FurnitureCategory::Shelf,
+            description: "Estante aberta em MDF branco com fundo de 6mm.",
+            width_mm: 800.0,
+            height_mm: 1800.0,
+            depth_mm: 300.0,
+            mounting: Mounting::FloorWall,
+            load_profile: LoadProfile::Heavy,
+            parts: assembly.parts,
+            joint_overrides: assembly.joint_overrides,
+        })
+        .await?;
+        let assembly = supplies.build(
+            &recipe("niche")?,
+            &order([600.0, 300.0, 250.0], &[("with_back", 0.0)]),
+            made_of(&freijo),
+        )?;
+        let niche = create!(Furniture {
+            tenant_id: tenant.id,
+            name: "Nicho decorativo",
+            category: FurnitureCategory::Shelf,
+            description: "Nicho de parede em MDF Freijó.",
+            width_mm: 600.0,
+            height_mm: 300.0,
+            depth_mm: 250.0,
+            mounting: Mounting::Wall,
+            load_profile: LoadProfile::Light,
+            parts: assembly.parts,
+            joint_overrides: assembly.joint_overrides,
+        })
+        .await?;
+        let assembly = supplies.build(
+            &recipe("wardrobe")?,
+            &order([900.0, 2100.0, 552.0], &[("doors", 2.0), ("shelves", 1.0)]),
+            made_of(&white),
+        )?;
+        let wardrobe = create!(Furniture {
+            tenant_id: tenant.id,
+            name: "Armário 2 portas",
+            category: FurnitureCategory::Wardrobe,
+            description: "Roupeiro com prateleira e duas portas de giro.",
+            width_mm: 900.0,
+            height_mm: 2100.0,
+            depth_mm: 552.0,
+            parts: assembly.parts,
+            mechanisms: assembly.mechanisms,
+            joint_overrides: assembly.joint_overrides,
+            accessories: vec![accessory(&hinge, 8.0), accessory(&handle, 2.0)],
+        })
+        .await?;
         let tv_panel = tv_panel(tenant, &freijo).await?;
-        let table = industrial_table(tenant, &square_tube, &freijo).await?;
+        let assembly = supplies.build(&recipe("table")?, &order([1200.0, 738.0, 700.0], &[]), made_of(&freijo))?;
+        let table = create!(Furniture {
+            tenant_id: tenant.id,
+            name: "Mesa industrial",
+            category: FurnitureCategory::Table,
+            description: "Estrutura soldada de metalon 30×30 com tampo de MDF Freijó.",
+            width_mm: 1200.0,
+            height_mm: 738.0,
+            depth_mm: 700.0,
+            parts: assembly.parts,
+            joint_overrides: assembly.joint_overrides,
+        })
+        .await?;
         let part_templates = part_templates(tenant).await?;
         apartment(tenant, &bookcase, &niche, &wardrobe, &tv_panel, &table).await?;
 
@@ -195,197 +274,38 @@ pub async fn workshop(tenant: &Tenant) -> laravel::Result<Workshop> {
     .await
 }
 
-async fn bookcase(tenant: &Tenant, white: &Material, back: &Material) -> laravel::Result<Furniture> {
-    let parts = vec![
-        part(
-            "lateral-esq",
-            "Lateral esquerda",
-            white,
-            [15.0, 1800.0, 294.0],
-            [0.0, 0.0, 6.0],
-        ),
-        part(
-            "lateral-dir",
-            "Lateral direita",
-            white,
-            [15.0, 1800.0, 294.0],
-            [785.0, 0.0, 6.0],
-        ),
-        part("base", "Base", white, [770.0, 15.0, 294.0], [15.0, 0.0, 6.0]),
-        part("tampo", "Tampo", white, [770.0, 15.0, 294.0], [15.0, 1785.0, 6.0]),
-        part_as(
-            PartRole::AdjustableShelf,
-            "prateleira-1",
-            "Prateleira 1",
-            white,
-            [770.0, 15.0, 280.0],
-            [15.0, 450.0, 6.0],
-        ),
-        part_as(
-            PartRole::AdjustableShelf,
-            "prateleira-2",
-            "Prateleira 2",
-            white,
-            [770.0, 15.0, 280.0],
-            [15.0, 892.0, 6.0],
-        ),
-        part_as(
-            PartRole::AdjustableShelf,
-            "prateleira-3",
-            "Prateleira 3",
-            white,
-            [770.0, 15.0, 280.0],
-            [15.0, 1335.0, 6.0],
-        ),
-        part_as(
-            PartRole::Back,
-            "fundo",
-            "Fundo",
-            back,
-            [800.0, 1800.0, 6.0],
-            [0.0, 0.0, 0.0],
-        ),
-    ];
+/// How to build a module the application ships with. Not the database's, which administrators may change.
+fn recipe(key: &str) -> laravel::Result<Recipe> {
+    let modules: Vec<StockModule> = serde_json::from_str(include_str!("../catalog/furniture_modules.json"))?;
 
-    create!(Furniture {
-        tenant_id: tenant.id,
-        name: "Estante 3 prateleiras",
-        category: FurnitureCategory::Shelf,
-        description: "Estante aberta em MDF branco com fundo de 6mm.",
-        width_mm: 800.0,
-        height_mm: 1800.0,
-        depth_mm: 300.0,
-        mounting: Mounting::FloorWall,
-        load_profile: LoadProfile::Heavy,
-        parts: banded(parts),
-    })
-    .await
+    modules
+        .into_iter()
+        .find(|module| module.key == key)
+        .map(|module| module.recipe)
+        .ok_or_else(|| laravel::Error::msg(format!("The catalog has no module `{key}`.")))
 }
 
-async fn niche(tenant: &Tenant, freijo: &Material) -> laravel::Result<Furniture> {
-    let parts = vec![
-        part("base", "Base", freijo, [600.0, 18.0, 250.0], [0.0, 0.0, 0.0]),
-        part("tampo", "Tampo", freijo, [600.0, 18.0, 250.0], [0.0, 282.0, 0.0]),
-        part(
-            "lateral-esq",
-            "Lateral esquerda",
-            freijo,
-            [18.0, 264.0, 250.0],
-            [0.0, 18.0, 0.0],
-        ),
-        part(
-            "lateral-dir",
-            "Lateral direita",
-            freijo,
-            [18.0, 264.0, 250.0],
-            [582.0, 18.0, 0.0],
-        ),
-    ];
-
-    create!(Furniture {
-        tenant_id: tenant.id,
-        name: "Nicho decorativo",
-        category: FurnitureCategory::Shelf,
-        description: "Nicho de parede em MDF Freijó.",
-        width_mm: 600.0,
-        height_mm: 300.0,
-        depth_mm: 250.0,
-        mounting: Mounting::Wall,
-        load_profile: LoadProfile::Light,
-        parts,
-    })
-    .await
-}
-
-async fn wardrobe(
-    tenant: &Tenant,
-    white: &Material,
-    back: &Material,
-    hinge: &Material,
-    handle: &Material,
-) -> laravel::Result<Furniture> {
-    let parts = vec![
-        part(
-            "lateral-esq",
-            "Lateral esquerda",
-            white,
-            [15.0, 2100.0, 530.0],
-            [0.0, 0.0, 6.0],
-        ),
-        part(
-            "lateral-dir",
-            "Lateral direita",
-            white,
-            [15.0, 2100.0, 530.0],
-            [885.0, 0.0, 6.0],
-        ),
-        part("base", "Base", white, [870.0, 15.0, 530.0], [15.0, 80.0, 6.0]),
-        part("tampo", "Tampo", white, [870.0, 15.0, 530.0], [15.0, 2085.0, 6.0]),
-        part_as(
-            PartRole::Shelf,
-            "prateleira",
-            "Prateleira",
-            white,
-            [870.0, 15.0, 510.0],
-            [15.0, 1700.0, 6.0],
-        ),
-        part("rodape", "Rodapé", white, [870.0, 80.0, 15.0], [15.0, 0.0, 500.0]),
-        part_as(
-            PartRole::Back,
-            "fundo",
-            "Fundo",
-            back,
-            [900.0, 2100.0, 6.0],
-            [0.0, 0.0, 0.0],
-        ),
-        part_as(
-            PartRole::Door,
-            "porta-esq",
-            "Porta esquerda",
-            white,
-            [447.0, 2010.0, 15.0],
-            [1.5, 82.0, 537.0],
-        ),
-        part_as(
-            PartRole::Door,
-            "porta-dir",
-            "Porta direita",
-            white,
-            [447.0, 2010.0, 15.0],
-            [451.5, 82.0, 537.0],
-        ),
-    ];
-
-    create!(Furniture {
-        tenant_id: tenant.id,
-        name: "Armário 2 portas",
-        category: FurnitureCategory::Wardrobe,
-        description: "Roupeiro com prateleira superior e duas portas de giro.",
-        width_mm: 900.0,
-        height_mm: 2100.0,
-        depth_mm: 552.0,
-        parts: banded(parts),
-        mechanisms: vec![
-            hinged("dobradica-esq", "porta-esq", "lateral-esq", HingeEdge::Left),
-            hinged("dobradica-dir", "porta-dir", "lateral-dir", HingeEdge::Right),
-        ],
-        accessories: vec![accessory(hinge, 8.0), accessory(handle, 2.0)],
-    })
-    .await
+fn order(size: [f64; 3], params: &[(&str, f64)]) -> Order {
+    Order {
+        params: params.iter().map(|(key, value)| ((*key).to_owned(), *value)).collect(),
+        ..Order::sized(size)
+    }
 }
 
 /// Wider than a 2750mm sheet on purpose, so the oversize alert has something to show...
 async fn tv_panel(tenant: &Tenant, freijo: &Material) -> laravel::Result<Furniture> {
     let parts = vec![
         part("painel", "Painel", freijo, [3000.0, 1100.0, 18.0], [0.0, 0.0, 0.0]),
-        part_as(
-            PartRole::Shelf,
-            "prateleira",
-            "Prateleira",
-            freijo,
-            [1800.0, 18.0, 350.0],
-            [600.0, 300.0, 18.0],
-        ),
+        Part {
+            role: PartRole::Shelf,
+            ..part(
+                "prateleira",
+                "Prateleira",
+                freijo,
+                [1800.0, 18.0, 350.0],
+                [600.0, 300.0, 18.0],
+            )
+        },
     ];
 
     create!(Furniture {
@@ -398,62 +318,6 @@ async fn tv_panel(tenant: &Tenant, freijo: &Material) -> laravel::Result<Furnitu
         depth_mm: 368.0,
         mounting: Mounting::Wall,
         load_profile: LoadProfile::Light,
-        parts,
-    })
-    .await
-}
-
-/// Four metalon legs, a rail frame welded between their tops, and a top resting on legs and rails.
-async fn industrial_table(tenant: &Tenant, tube: &Material, freijo: &Material) -> laravel::Result<Furniture> {
-    let leg = [30.0, 720.0, 30.0];
-    let long_rail = [1140.0, 30.0, 30.0];
-    let short_rail = [30.0, 30.0, 640.0];
-
-    let parts = vec![
-        part("perna-te", "Perna traseira esquerda", tube, leg, [0.0, 0.0, 0.0]),
-        part("perna-td", "Perna traseira direita", tube, leg, [1170.0, 0.0, 0.0]),
-        part("perna-fe", "Perna frontal esquerda", tube, leg, [0.0, 0.0, 670.0]),
-        part("perna-fd", "Perna frontal direita", tube, leg, [1170.0, 0.0, 670.0]),
-        part(
-            "travessa-tras",
-            "Travessa traseira",
-            tube,
-            long_rail,
-            [30.0, 690.0, 0.0],
-        ),
-        part(
-            "travessa-frente",
-            "Travessa frontal",
-            tube,
-            long_rail,
-            [30.0, 690.0, 670.0],
-        ),
-        part(
-            "travessa-esq",
-            "Travessa esquerda",
-            tube,
-            short_rail,
-            [0.0, 690.0, 30.0],
-        ),
-        part(
-            "travessa-dir",
-            "Travessa direita",
-            tube,
-            short_rail,
-            [1170.0, 690.0, 30.0],
-        ),
-        part("tampo", "Tampo", freijo, [1200.0, 18.0, 700.0], [0.0, 720.0, 0.0]),
-    ];
-
-    create!(Furniture {
-        tenant_id: tenant.id,
-        name: "Mesa industrial",
-        category: FurnitureCategory::Table,
-        description: "Estrutura soldada de metalon 30×30 com tampo de MDF Freijó.",
-        width_mm: 1200.0,
-        height_mm: 738.0,
-        depth_mm: 700.0,
-        mounting: Mounting::Floor,
         parts,
     })
     .await
@@ -680,39 +544,6 @@ fn part(uid: &str, name: &str, material: &Material, size: [f64; 3], at: [f64; 3]
         cuts: Vec::new(),
         fasteners: Vec::new(),
         module: None,
-    }
-}
-
-fn part_as(role: PartRole, uid: &str, name: &str, material: &Material, size: [f64; 3], at: [f64; 3]) -> Part {
-    Part {
-        role,
-        ..part(uid, name, material, size, at)
-    }
-}
-
-/// Edge tape where it shows: all around doors, along the front of everything else but the back.
-fn banded(mut parts: Vec<Part>) -> Vec<Part> {
-    for part in &mut parts {
-        part.banded_edges = match part.role {
-            PartRole::Door => vec![HingeEdge::Left, HingeEdge::Right, HingeEdge::Bottom, HingeEdge::Top],
-            PartRole::Back => Vec::new(),
-            _ if part.depth_mm <= part.width_mm.min(part.height_mm) => Vec::new(),
-            _ => vec![HingeEdge::Front],
-        };
-    }
-    parts
-}
-
-fn hinged(uid: &str, door_uid: &str, anchor_uid: &str, edge: HingeEdge) -> Mechanism {
-    Mechanism {
-        uid: uid.into(),
-        kind: MechanismKind::Hinge,
-        part_uids: vec![door_uid.into()],
-        anchor_uid: Some(anchor_uid.into()),
-        edge: Some(edge),
-        limit: 110.0,
-        count: None,
-        clearance_mm: None,
     }
 }
 

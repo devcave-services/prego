@@ -1,20 +1,20 @@
-import type { UseRefHistoryReturn } from '@vueuse/core'
 import type { ComputedRef, Ref } from 'vue'
-import type { SaveState } from '@/components/editor/EditorHeader.vue'
-import { useDebouncedRefHistory } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { ApiError } from '@/api'
 import { clone } from '@/stores'
+import { DraftHistory } from './DraftHistory'
+import { useAttempt } from './useAttempt'
+
+export type SaveState = 'new' | 'dirty' | 'saving' | 'saved'
 
 export interface DocumentEditorOptions<T> {
   /** Not in the API yet: always "dirty" until the first save. */
   isNew: boolean
   /** Sends the document to the API. */
   persist: (document: T) => Promise<unknown>
-  /** What is compared to tell whether the document changed (defaults to the whole draft). */
-  snapshot?: (document: T) => unknown
+  /** What it says when asked to save without a name. */
+  unnamed: string
 }
 
 /**
@@ -24,13 +24,15 @@ export interface DocumentEditorOptions<T> {
  *
  * Create it inside a component's setup (it registers the route-leave guard).
  */
-export class DocumentEditor<T> {
+export class DocumentEditor<T extends { name: string }> {
   readonly draft: Ref<T>
-  readonly saving = ref(false)
+
+  private readonly request = useAttempt()
+  readonly saving = this.request.busy
   readonly isNew: Ref<boolean>
   readonly dirty: ComputedRef<boolean>
   readonly state: ComputedRef<SaveState>
-  readonly history: UseRefHistoryReturn<T, T>
+  readonly history: DraftHistory<T>
 
   private readonly baseline: Ref<string>
   private readonly options: DocumentEditorOptions<T>
@@ -45,7 +47,7 @@ export class DocumentEditor<T> {
     this.baseline = ref(this.fingerprint())
     this.dirty = computed(() => this.isNew.value || this.fingerprint() !== this.baseline.value)
     this.state = computed(() => this.saving.value ? 'saving' : this.isNew.value ? 'new' : this.dirty.value ? 'dirty' : 'saved')
-    this.history = useDebouncedRefHistory<T, T>(this.draft, { deep: true, debounce: 350, capacity: 100, clone: value => clone(value) })
+    this.history = new DraftHistory(this.draft)
 
     onBeforeRouteLeave(() => {
       if (this.leaving || !this.dirty.value)
@@ -59,31 +61,33 @@ export class DocumentEditor<T> {
   async save(): Promise<boolean> {
     if (this.saving.value)
       return false
+    if (!this.draft.value.name.trim()) {
+      toast.error(this.options.unnamed)
+      return false
+    }
 
     const sent = clone(this.draft.value)
     const fingerprint = this.fingerprint()
-    this.saving.value = true
-    try {
+
+    return this.request.attempt('Não foi possível salvar.', async () => {
       await this.options.persist(clone(sent))
       this.isNew.value = false
       this.baseline.value = fingerprint
       this.saved = sent
-
-      return true
-    }
-    catch (error) {
-      toast.error('Não foi possível salvar.', { description: ApiError.from(error).describe() })
-
-      return false
-    }
-    finally {
-      this.saving.value = false
-    }
+    })
   }
 
   /** Goes back to the last saved version. */
   discard(): void {
     this.draft.value = clone(this.saved)
+  }
+
+  /** A drag in the 3D view began or ended: everything between is one undo step, even with pauses in the middle. */
+  gesture(active: boolean): void {
+    if (active)
+      this.history.pause()
+    else
+      this.history.resume()
   }
 
   /** Lets the next navigation happen without the unsaved-changes prompt. */
@@ -92,7 +96,6 @@ export class DocumentEditor<T> {
   }
 
   private fingerprint(): string {
-    const value = this.draft.value
-    return JSON.stringify(this.options.snapshot ? this.options.snapshot(value) : value)
+    return JSON.stringify(this.draft.value)
   }
 }

@@ -18,7 +18,7 @@ const pageKey = computed(() => (route.matched.length > 1 ? route.matched[0]!.pat
       <header class="flex shrink-0 items-center gap-2.5 px-4 pt-3 md:hidden">
         <SidebarTrigger class="-ml-1" />
         <AppLogo class="size-8" />
-        <span class="text-lg font-bold tracking-tight">Martello</span>
+        <span class="text-lg font-bold tracking-tight">Martellus</span>
       </header>
       <div class="min-h-0 flex-1 overflow-y-auto">
         <RouterView v-slot="{ Component }">

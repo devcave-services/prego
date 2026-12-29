@@ -2,10 +2,11 @@ import type { PartAxis } from './geometry'
 import type { Box } from '@/engine'
 import type { FurniturePart, Material } from '@/types'
 import { MaterialSpec } from '@/domain/material'
-import { ownBox, partBox } from '@/engine/geometry'
+import { ownBox, partBox, POSITION, SIZE } from '@/engine/geometry'
 import { isTilted } from '@/engine/rotation'
 import { refitted } from './fixings'
 import { groupBox, stretchableAxes, withFaceAt } from './geometry'
+import { round } from '@/lib/numbers'
 
 type Interval = [from: number, to: number]
 
@@ -76,15 +77,15 @@ export class GroupStretch {
       if (!this.stretchable.has(part.uid)) {
         // Rigid: no elastic stretch crosses it, so moving one face moves the whole part...
         const moved = near - this.at(part, -1)
-        const field = (['x_mm', 'y_mm', 'z_mm'] as const)[this.axis]
+        const field = POSITION[this.axis]
         return { ...part, [field]: round(part[field] + moved) }
       }
 
       const far = this.map(this.at(part, 1), scale)
       return refitted(part, {
         ...part,
-        [(['x_mm', 'y_mm', 'z_mm'] as const)[this.axis]]: round(near),
-        [(['width_mm', 'height_mm', 'depth_mm'] as const)[this.axis]]: round(far - near),
+        [POSITION[this.axis]]: round(near),
+        [SIZE[this.axis]]: round(far - near),
       })
     })
   }
@@ -132,8 +133,4 @@ export class GroupStretch {
 
 function stretchable(part: FurniturePart, materials: Map<number, Material>, axis: PartAxis, alone: boolean): boolean {
   return (alone || !isTilted(part)) && stretchableAxes(part, MaterialSpec.of(materials.get(part.material_id))).includes(axis)
-}
-
-function round(value: number): number {
-  return Math.round(value * 10) / 10
 }

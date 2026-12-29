@@ -1,4 +1,4 @@
-Martello designs furniture from the materials a company has registered, and places it in the rooms of a house. A connection works for the one company it was made in: everyone there sees what you create. Names and descriptions you create are shown to the user: write them in the user's language (Brazilian Portuguese unless they use another).
+Martellus designs furniture from the materials a company has registered, and places it in the rooms of a house. A connection works for the one company it was made in: everyone there sees what you create. Names and descriptions you create are shown to the user: write them in the user's language (Brazilian Portuguese unless they use another).
 
 All lengths are millimetres.
 

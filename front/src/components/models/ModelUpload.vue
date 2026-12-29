@@ -13,6 +13,7 @@ import { formatDims } from '@/lib/format'
 import { useSceneModelsStore } from '@/stores'
 import { ACCEPTED_FILES, ModelBundle } from '@/three/importing/ModelBundle'
 import { guessUnit, ModelImport, UNITS } from '@/three/importing/ModelImporter'
+import { round } from '@/lib/numbers'
 
 /** Imports a model from the user's files: reads it, lets them check size and position, and keeps it. */
 const emit = defineEmits<{ insert: [model: SceneModel] }>()
@@ -28,7 +29,7 @@ const model = shallowRef<ModelImport | null>(null)
 const name = ref('')
 const mmPerUnit = ref(1000)
 
-const size = computed(() => model.value?.size.map(v => Math.round(v * mmPerUnit.value * 10) / 10) as [number, number, number] | undefined)
+const size = computed(() => model.value?.size.map(v => round(v * mmPerUnit.value)) as [number, number, number] | undefined)
 const unit = computed(() => UNITS.find(u => u.mm === mmPerUnit.value)?.value ?? null)
 const tooBig = computed(() => Math.max(...size.value ?? [0]) > 20000)
 
@@ -75,8 +76,8 @@ function turn(axis: 'x' | 'y' | 'z') {
   })
 }
 
-function setHeight(height: number | null) {
-  if (height && model.value)
+function setHeight(height: number) {
+  if (model.value)
     mmPerUnit.value = height / model.value.size[1]
 }
 

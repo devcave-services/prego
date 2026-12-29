@@ -16,7 +16,6 @@ pub fn configure() -> ApplicationBuilder {
             ("BROADCAST_CONNECTION", "discard"),
             ("CACHE_STORE", "memory"),
             ("FEATURE_STORE", "memory"),
-            ("INERTIA_SSR", "false"),
             ("MAIL_MAILER", "log"),
             ("MISTRAL_API_KEY", ""),
             ("OTEL_SDK_DISABLED", "true"),

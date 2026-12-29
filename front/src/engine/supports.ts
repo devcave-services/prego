@@ -1,8 +1,9 @@
 import type { FurniturePart } from '@/types'
 import type { Context } from './context'
 import type { Box, Check, FastenerMarker, Joint } from './types'
+import { formatNumber } from '@/lib/format'
 import { jointKey } from '@/domain/furniture'
-import { centerOfMass, fmt, GRAVITY, MOVING_ROLES } from './context'
+import { centerOfMass, GRAVITY, MOVING_ROLES } from './context'
 import { isTilted } from './rotation'
 import { clusters, CONTACT_TOLERANCE_MM, extent, overlapOn, thickness, thicknessAxis, union } from './geometry'
 import { evenly } from './doors'
@@ -120,7 +121,7 @@ function wall(ctx: Context, result: Supports) {
     level: 'error',
     code: 'wall_anchor',
     title: 'Preso à parede só pelo fundo',
-    message: `Só o fundo de ${fmt(backDepth)} mm encosta na parede; um fundo fino não segura o peso do móvel.`,
+    message: `Só o fundo de ${formatNumber(backDepth)} mm encosta na parede; um fundo fino não segura o peso do móvel.`,
     hint: 'Adicione uma travessa de fixação (≥ 15 mm) atrás, encostada na parede, ou encoste as laterais nela.',
     part_uids: atWall.map(p => p.uid),
   })
@@ -239,7 +240,7 @@ function hangPanels(ctx: Context, result: Supports, panels: FurniturePart[]) {
         level: 'error',
         code: 'wall_anchor',
         title: 'Carga alta demais para buchas comuns',
-        message: `"${panel.name}" precisaria de ${top} buchas na linha de cima (a cada ${fmt(spacing)} mm) para segurar o peso afastado da parede.`,
+        message: `"${panel.name}" precisaria de ${top} buchas na linha de cima (a cada ${formatNumber(spacing)} mm) para segurar o peso afastado da parede.`,
         hint: 'Use chumbadores/parabolts, mãos-francesas, ou apoie parte do peso no chão.',
         part_uids: [panel.uid],
       })
@@ -305,8 +306,8 @@ function hangOnBrackets(ctx: Context, result: Supports, edges: FurniturePart[], 
       level: 'error',
       code: 'wall_anchor',
       title: 'Cantoneiras não seguram o peso',
-      message: `Com ~${fmt(kg)} kg (móvel + conteúdo), cada cantoneira de cima seria puxada com ~${fmt(tension / GRAVITY)} kgf (limite ~${fmt(hold.tension / GRAVITY)} kgf).`,
-      metric: `${fmt(tension / GRAVITY)} kgf / ${fmt(hold.tension / GRAVITY)} kgf`,
+      message: `Com ~${formatNumber(kg)} kg (móvel + conteúdo), cada cantoneira de cima seria puxada com ~${formatNumber(tension / GRAVITY)} kgf (limite ~${formatNumber(hold.tension / GRAVITY)} kgf).`,
+      metric: `${formatNumber(tension / GRAVITY)} kgf / ${formatNumber(hold.tension / GRAVITY)} kgf`,
       hint: 'Use suporte para armário aéreo (regulável), uma travessa de fixação atrás com mais buchas, ou reduza a carga.',
       part_uids: targets.map(p => p.uid),
     })
@@ -364,8 +365,8 @@ function wallSummary(kg: number, offset: number, anchors: number, tension: numbe
     level: 'info',
     code: 'wall_anchor',
     title: 'Fixação na parede',
-    message: `~${fmt(kg)} kg (móvel + conteúdo) com o centro de massa a ${fmt(offset)} mm da parede, em ${anchors} pontos de fixação.`,
-    metric: `${fmt(tension / GRAVITY, 1)} kgf por bucha de cima (limite ~${fmt(limit / GRAVITY)} kgf)`,
+    message: `~${formatNumber(kg)} kg (móvel + conteúdo) com o centro de massa a ${formatNumber(offset)} mm da parede, em ${anchors} pontos de fixação.`,
+    metric: `${formatNumber(tension / GRAVITY, 1)} kgf por bucha de cima (limite ~${formatNumber(limit / GRAVITY)} kgf)`,
     part_uids: [],
   }
 }

@@ -9,6 +9,7 @@ import { formatNumber } from '@/lib/format'
 import { BuildPreview, WallGrips } from '@/three/BuildPreview'
 import { toMm } from '@/three/units'
 import { isOpeningTool } from './buildTools'
+import { clamp } from '@/lib/numbers'
 
 export type BuildAction
   = | { type: 'room', a: Point, b: Point }
@@ -159,7 +160,7 @@ export function useBuildTools(viewport: ThreeViewport, host: Host) {
     else if (isOpeningTool(tool) && !found) {
       const [width, bottom, top] = OPENING_PREVIEW[tool]
       const half = Math.min(width, wall.length - 2 * WALL_THICKNESS_MM) / 2
-      const at = Math.min(Math.max(wall.start + spot.along, wall.start + WALL_THICKNESS_MM + half), wall.end - WALL_THICKNESS_MM - half)
+      const at = clamp(wall.start + spot.along, wall.start + WALL_THICKNESS_MM + half, wall.end - WALL_THICKNESS_MM - half)
       show(at - half, at + half, bottom, top, true)
     }
   }
@@ -222,12 +223,24 @@ export function useBuildTools(viewport: ThreeViewport, host: Host) {
       say(event, `${metres(room.width_mm)} × ${metres(room.depth_mm)}`)
   }
 
+  function endPush() {
+    pushing = null
+    tip.value = null
+    viewport.setOrbitEnabled(true)
+    host.gesture(false)
+  }
+
+  /** The system took the pointer (a second finger, a system gesture): what was being drawn is dropped. */
+  function onCancel() {
+    if (pushing)
+      endPush()
+    else
+      reset()
+  }
+
   function onUp(event: PointerEvent) {
     if (pushing) {
-      pushing = null
-      tip.value = null
-      viewport.setOrbitEnabled(true)
-      host.gesture(false)
+      endPush()
       return
     }
 
@@ -304,16 +317,18 @@ export function useBuildTools(viewport: ThreeViewport, host: Host) {
     canvas.addEventListener('pointerdown', onDown, { capture: true })
     canvas.addEventListener('pointermove', onMove)
     canvas.addEventListener('pointerup', onUp)
+    canvas.addEventListener('pointercancel', onCancel)
     canvas.addEventListener('pointerleave', onLeave)
   })
   onBeforeUnmount(() => {
     canvas.removeEventListener('pointerdown', onDown, { capture: true })
     canvas.removeEventListener('pointermove', onMove)
     canvas.removeEventListener('pointerup', onUp)
+    canvas.removeEventListener('pointercancel', onCancel)
     canvas.removeEventListener('pointerleave', onLeave)
     preview.clear()
     grips.clear()
   })
 
-  return { tip, cancel, pushing: () => pushing !== null, overGrip: (event: PointerEvent) => Boolean(viewport.pick(event, grips.group.children)) }
+  return { tip, cancel, pushing: () => pushing !== null }
 }

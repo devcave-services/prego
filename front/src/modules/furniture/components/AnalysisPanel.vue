@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { Analysis, Check, FaceShift } from '@/engine'
-import type { LoadProfile, Mounting } from '@/types'
+import type { Check } from '@/engine'
 import { ChevronDown, Wand2 } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import AnalysisStatus from '@/components/editor/AnalysisStatus.vue'
@@ -10,28 +9,18 @@ import PropertyField from '@/components/editor/PropertyField.vue'
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
 import { LOAD_PROFILE_OPTIONS, MOUNTING_OPTIONS } from '@/lib/options'
+import { useDesigner } from '@/modules/furniture/designer/Designer'
 
-const props = defineProps<{
-  analysis: Analysis
-  names: Map<string, string>
-}>()
-
-const emit = defineEmits<{
-  selectPart: [uid: string]
-  /** Move these faces to solve one or more of the problems. */
-  fix: [shifts: FaceShift[]]
-}>()
-
-const mounting = defineModel<Mounting>('mounting', { required: true })
-const loadProfile = defineModel<LoadProfile>('loadProfile', { required: true })
+/** What the engine checked on the furniture: what stops it, what deserves a look and what is fine. */
+const { draft, selection, parts, analysis: { report, names } } = useDesigner()
 
 const showPassed = ref(false)
 
-const errors = computed(() => props.analysis.checks.filter(c => c.level === 'error'))
-const warnings = computed(() => props.analysis.checks.filter(c => c.level === 'warning'))
-const passed = computed(() => props.analysis.checks.filter(c => c.level === 'info'))
+const errors = computed(() => report.value.checks.filter(c => c.level === 'error'))
+const warnings = computed(() => report.value.checks.filter(c => c.level === 'warning'))
+const passed = computed(() => report.value.checks.filter(c => c.level === 'info'))
 const fixable = computed(() => [...errors.value, ...warnings.value].filter(c => c.fix))
-const structural = computed(() => props.analysis.joints.filter(j => j.structural && j.b !== 'floor').length)
+const structural = computed(() => report.value.joints.filter(j => j.structural && j.b !== 'floor').length)
 
 const statusTexts = {
   error: { title: '{n} problema(s) impede(m) a montagem', text: 'Corrija os itens em vermelho antes de produzir.' },
@@ -40,7 +29,7 @@ const statusTexts = {
 }
 
 function partsOf(check: Check) {
-  return check.part_uids.slice(0, 6).map(uid => ({ uid, name: props.names.get(uid) ?? uid }))
+  return check.part_uids.slice(0, 6).map(uid => ({ uid, name: names.value.get(uid) ?? uid }))
 }
 </script>
 
@@ -54,7 +43,7 @@ function partsOf(check: Check) {
           Peso do móvel
         </dt>
         <dd class="text-base font-semibold tabular-nums">
-          ~{{ formatNumber(analysis.stats.weight_kg, 1) }} kg
+          ~{{ formatNumber(report.stats.weight_kg, 1) }} kg
         </dd>
       </div>
       <div class="bg-muted/50 rounded-lg px-3 py-2">
@@ -62,7 +51,7 @@ function partsOf(check: Check) {
           Carga prevista
         </dt>
         <dd class="text-base font-semibold tabular-nums">
-          ~{{ formatNumber(analysis.stats.content_kg) }} kg
+          ~{{ formatNumber(report.stats.content_kg) }} kg
         </dd>
       </div>
       <div class="bg-muted/50 rounded-lg px-3 py-2">
@@ -78,17 +67,17 @@ function partsOf(check: Check) {
           Ferragens
         </dt>
         <dd class="text-base font-semibold tabular-nums">
-          {{ formatNumber(analysis.stats.fasteners) }}
+          {{ formatNumber(report.stats.fasteners) }}
         </dd>
       </div>
     </dl>
 
     <div class="grid grid-cols-[1fr_auto] items-end gap-2">
       <PropertyField label="Fixação">
-        <IconToggleGroup v-model="mounting" :options="MOUNTING_OPTIONS" label="Fixação no ambiente" />
+        <IconToggleGroup v-model="draft.mounting" :options="MOUNTING_OPTIONS" label="Fixação no ambiente" />
       </PropertyField>
       <PropertyField label="Carga">
-        <IconToggleGroup v-model="loadProfile" :options="LOAD_PROFILE_OPTIONS" label="Carga nas prateleiras" />
+        <IconToggleGroup v-model="draft.load_profile" :options="LOAD_PROFILE_OPTIONS" label="Carga nas prateleiras" />
       </PropertyField>
     </div>
 
@@ -97,7 +86,7 @@ function partsOf(check: Check) {
       size="sm"
       variant="outline"
       data-testid="fix-all"
-      @click="emit('fix', fixable.flatMap(c => c.fix!.shifts))"
+      @click="parts.applyFixes(fixable.flatMap(c => c.fix!.shifts))"
     >
       <Wand2 /> Ajustar todas as folgas ({{ fixable.length }})
     </Button>
@@ -117,11 +106,11 @@ function partsOf(check: Check) {
           :key="p.uid"
           type="button"
           class="bg-card hover:bg-muted rounded-md border px-2 py-0.5 text-[11px]"
-          @click="emit('selectPart', p.uid)"
+          @click="selection.inspect(p.uid)"
         >
           {{ p.name }}
         </button>
-        <Button v-if="check.fix" size="xs" class="ml-auto" data-testid="fix-check" @click="emit('fix', check.fix.shifts)">
+        <Button v-if="check.fix" size="xs" class="ml-auto" data-testid="fix-check" @click="parts.applyFixes(check.fix.shifts)">
           <Wand2 /> {{ check.fix.label }}
         </Button>
       </IssueCard>

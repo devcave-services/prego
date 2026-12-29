@@ -4,7 +4,8 @@ import { fastenerPoint, onFace, refitted } from '@/domain/furniture/fixings'
 import { edgeAxis } from '@/engine/doors'
 import { ownBox, partBox, union } from '@/engine/geometry'
 import { isTilted, middleOf, NO_ROTATION, toFurniture, untilted } from '@/engine/rotation'
-import { uid } from '@/lib/format'
+import { formatDecimal, uid } from '@/lib/format'
+import { round } from '@/lib/numbers'
 
 type Axis = 'width_mm' | 'height_mm' | 'depth_mm'
 
@@ -27,7 +28,7 @@ export function partTitle({ name, module }: Pick<FurniturePart, 'name' | 'module
   return module ? `${name} · ${module.name}` : name
 }
 
-export function cutSize(part: FurniturePart): CutSize {
+export function cutSize(part: Pick<FurniturePart, 'width_mm' | 'height_mm' | 'depth_mm'>): CutSize {
   const [thickness, width, length] = [part.width_mm, part.height_mm, part.depth_mm].sort((a, b) => a - b)
 
   return { length: length!, width: width!, thickness: thickness! }
@@ -182,7 +183,7 @@ export function materialMismatch(part: FurniturePart, material: Material): { exp
   if (required.every((value, i) => Math.abs(value - actual[i]!) <= 0.5))
     return null
 
-  const label = (values: number[]) => `${values.map(v => v.toLocaleString('pt-BR')).join(' × ')} mm`
+  const label = (values: number[]) => `${values.map(value => formatDecimal(value)).join(' × ')} mm`
   return { expected: label(required), actual: label(actual) }
 }
 
@@ -217,8 +218,4 @@ export function makePart(fields: Omit<FurniturePart, PartDefaults> & Partial<Pic
 /** A copy `offset` mm to the right; copying a copy doesn't pile up "(cópia)". */
 export function duplicatePart(part: FurniturePart, offset = 50): FurniturePart {
   return { ...part, fasteners: part.fasteners.map(f => ({ ...f, uid: uid() })), uid: uid(), name: `${part.name.replace(/( \(cópia\))+$/, '')} (cópia)`, x_mm: round(part.x_mm + offset) }
-}
-
-function round(value: number): number {
-  return Math.round(value * 10) / 10
 }

@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { currencySymbol } from '@/lib/currency'
+import { useMoney } from '@/composables/useMoney'
 import { materialUnitLabels } from '@/lib/format'
 import { HARDWARE_KIND_OPTIONS, MATERIAL_KIND_OPTIONS, materialFamilyOptions, SECTION_OPTIONS } from '@/lib/options'
 import TextureFields from '@/modules/materials/components/TextureFields.vue'
@@ -24,8 +24,6 @@ const props = defineProps<{
   material: Material | null
   /** Saves through the API; resolves with the validation error when it fails. */
   submit: (input: MaterialInput) => Promise<ApiError | null>
-  /** ISO code of the workshop's currency, shown beside the price. */
-  currency: string
   /** Finish materials a sheet's edge tape can be bought as. */
   finishes: Material[]
 }>()
@@ -40,7 +38,7 @@ const form = draft.input
 const errors = ref<MaterialErrors>({})
 const saving = ref(false)
 
-const symbol = computed(() => currencySymbol(props.currency))
+const { symbol } = useMoney()
 const sectionOptions = computed(() => SECTION_OPTIONS.filter(o => TUBES.includes(o.value) === (form.kind === 'tube')))
 const placeholder = computed(() => (draft.isBar ? 'Metalon 30 × 30 chapa 18' : draft.isHardware ? 'Parafuso chipboard 4 × 40' : 'MDF Branco TX 15 mm'))
 const usesOf = computed(() => (draft.isHardware ? 'Informe como a ferragem é vendida, para o orçamento saber quantas embalagens comprar.' : 'Informe o tamanho de uma peça de estoque (chapa, tábua, barra de tubo…) para que os orçamentos, alertas de tamanho e cálculos funcionem.'))
@@ -136,7 +134,7 @@ async function onSubmit() {
         <div v-else-if="draft.isHardware" class="grid items-end gap-4 sm:grid-cols-4">
           <NumberField v-if="draft.hasDiameter" v-model="form.diameter_mm" label="Diâmetro" suffix="mm" nullable :min="0.5" :max="50" :step="0.1" :error="errors.diameter_mm" />
           <NumberField v-model="form.length_mm" label="Comprimento" suffix="mm" nullable :min="1" :error="errors.length_mm" />
-          <NumberField :model-value="form.pack_quantity" label="Vêm na embalagem" suffix="un." :min="1" :error="errors.pack_quantity" data-testid="pack-quantity" @update:model-value="value => form.pack_quantity = Math.round(value ?? 1)" />
+          <NumberField v-model="form.pack_quantity" label="Vêm na embalagem" suffix="un." :min="1" :decimals="0" :error="errors.pack_quantity" data-testid="pack-quantity" />
           <NumberField v-if="draft.hasCapacity" v-model="form.capacity_kg" label="Aguenta" suffix="kg" nullable placeholder="usual" :min="0.1" :step="0.5" :error="errors.capacity_kg" />
           <p class="text-muted-foreground -mt-2 text-xs sm:col-span-4">
             {{ form.hardware_kind === 'slide' ? 'Se o preço é do par de corrediças, vêm 2 na embalagem.' : 'Se o preço é do cento, vêm 100 na embalagem.' }}
@@ -198,7 +196,7 @@ async function onSubmit() {
               {{ errors.unit_price }}
             </p>
           </div>
-          <NumberField :model-value="form.stock_quantity" label="Em estoque" :min="0" :error="errors.stock_quantity" @update:model-value="value => form.stock_quantity = value ?? 0" />
+          <NumberField v-model="form.stock_quantity" label="Em estoque" :min="0" :error="errors.stock_quantity" />
           <div class="grid gap-1.5">
             <Label for="material-color">Cor</Label>
             <div class="flex items-center gap-2">

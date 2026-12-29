@@ -1,5 +1,6 @@
 import type { FloorPlan, PlacedFurniture } from './FloorPlan'
 import type { Wall, WallOpening } from './Wall'
+import { formatNumber } from '@/lib/format'
 import { WALL_THICKNESS_MM } from './Wall'
 
 export type HouseIssueLevel = 'error' | 'warning' | 'info'
@@ -34,7 +35,6 @@ const TOUCH_MM = 2
 const AGAINST_WALL_MM = 30
 /** A door leaf passes over anything lower than this (a rug, a low step). */
 const DOOR_CLEARS_MM = 20
-const fmt = (value: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(value)
 
 /**
  * One check of the floor plan. Each rule looks at the whole plan and reports
@@ -120,7 +120,7 @@ export class CeilingRule extends HouseRule {
         level: 'error',
         code: 'ceiling',
         title: 'Não cabe no pé-direito',
-        message: `"${item.name}" chega a ${fmt(item.top)} mm; o pé-direito de ${room.name} é ${fmt(room.height_mm)} mm.`,
+        message: `"${item.name}" chega a ${formatNumber(item.top)} mm; o pé-direito de ${room.name} é ${formatNumber(room.height_mm)} mm.`,
         hint: item.bottom > 0 ? 'Baixe a altura do chão.' : 'Diminua a altura do móvel.',
         placement_uids: [item.uid],
         room_uid: room.uid,
@@ -143,7 +143,7 @@ export class MountingRule extends HouseRule {
               level: 'warning',
               code: 'floating',
               title: 'Móvel de chão no ar',
-              message: `"${item.name}" é de chão, mas está a ${fmt(item.bottom)} mm do piso.`,
+              message: `"${item.name}" é de chão, mas está a ${formatNumber(item.bottom)} mm do piso.`,
               hint: 'Ponha a altura do chão em 0, ou mude a fixação do móvel para parede no designer.',
               placement_uids: [item.uid],
             }]
@@ -241,7 +241,7 @@ export class OpeningsRule extends HouseRule {
         level: 'warning',
         code: 'covers_window',
         title: 'Cobre a janela',
-        message: `"${item.name}" fica na frente d${where} (peitoril a ${fmt(opening.bottom)} mm, móvel até ${fmt(item.top)} mm).`,
+        message: `"${item.name}" fica na frente d${where} (peitoril a ${formatNumber(opening.bottom)} mm, móvel até ${formatNumber(item.top)} mm).`,
         hint: 'Mude o móvel de parede ou use um móvel mais baixo que o peitoril.',
         placement_uids: [item.uid],
         room_uid: opening.wall.room.uid,
@@ -271,7 +271,7 @@ export class FrontClearanceRule extends HouseRule {
         level: 'warning',
         code: 'front_clearance',
         title: 'Sem espaço para abrir',
-        message: `Portas e gavetas de "${item.name}" precisam de ~${fmt(clearance)} mm livres na frente${blockers.length ? `; ${blockers.map(b => `"${b.name}"`).join(' e ')} atrapalha${blockers.length > 1 ? 'm' : ''}` : '; a parede atrapalha'}.`,
+        message: `Portas e gavetas de "${item.name}" precisam de ~${formatNumber(clearance)} mm livres na frente${blockers.length ? `; ${blockers.map(b => `"${b.name}"`).join(' e ')} atrapalha${blockers.length > 1 ? 'm' : ''}` : '; a parede atrapalha'}.`,
         hint: 'Afaste os móveis ou gire este para abrir para um lado livre.',
         placement_uids: [item.uid, ...blockers.map(b => b.uid)],
         room_uid: room?.uid,

@@ -62,14 +62,9 @@ export interface Estimate {
 
 type EstimatedFurniture = Pick<Furniture, 'parts' | 'accessories'>
 
-export interface EstimateOptions {
-  /** Edge trim on each side of a sheet, mm. */
-  trim?: number
-}
-
 const THICKNESS_TOLERANCE_MM = 0.5
 
-export function estimateFurniture(furniture: EstimatedFurniture, materials: Material[], settings: Settings, options: EstimateOptions = {}): Estimate {
+export function estimateFurniture(furniture: EstimatedFurniture, materials: Material[], settings: Settings): Estimate {
   const byId = new Map(materials.map(m => [m.id, m]))
   const alerts: EstimateAlert[] = []
 
@@ -86,7 +81,7 @@ export function estimateFurniture(furniture: EstimatedFurniture, materials: Mate
 
   const plan = CutPlan.build(furniture.parts, byId, {
     kerf: settings.saw_kerf_mm,
-    trim: options.trim ?? DEFAULT_TRIM_MM,
+    trim: DEFAULT_TRIM_MM,
     policy: settings.oversize_policy,
   })
   const lines = plan.materials.map(materialPlan => estimateMaterial(materialPlan, settings, alerts))
@@ -105,7 +100,7 @@ export function estimateFurniture(furniture: EstimatedFurniture, materials: Mate
  * Estimates every placed piece of furniture together, so offcuts of a sheet are
  * shared across pieces the way a joiner would cut them.
  */
-export function estimateHouse(placedFurniture: EstimatedFurniture[], materials: Material[], settings: Settings, options: EstimateOptions = {}): Estimate {
+export function estimateHouse(placedFurniture: EstimatedFurniture[], materials: Material[], settings: Settings): Estimate {
   return estimateFurniture(
     {
       parts: placedFurniture.flatMap(f => f.parts),
@@ -113,16 +108,6 @@ export function estimateHouse(placedFurniture: EstimatedFurniture[], materials: 
     },
     materials,
     settings,
-    options,
-  )
-}
-
-/** Parts flagged by warnings or errors, so the 3D view can tint them. */
-export function problemPartUids(estimate: Estimate): Set<string> {
-  return new Set(
-    estimate.alerts
-      .filter(a => a.part_uid && a.level !== 'info')
-      .map(a => a.part_uid!),
   )
 }
 

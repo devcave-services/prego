@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Boxes, Pencil, Plus, Search, Sparkles, Trash2 } from '@lucide/vue'
+import { Boxes, Pencil, Plus, Sparkles, Trash2 } from '@lucide/vue'
 import type { Material, MaterialInput, MaterialKind } from '@/types'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
@@ -8,27 +8,30 @@ import ColorSwatch from '@/components/ColorSwatch.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import LoadGate from '@/components/LoadGate.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useAttempt } from '@/composables/useAttempt'
+import { useMoney } from '@/composables/useMoney'
 import ImportMaterialsDialog from '@/modules/materials/components/ImportMaterialsDialog.vue'
 import MaterialFormDialog from '@/modules/materials/components/MaterialFormDialog.vue'
 import { Badge } from '@/components/ui/badge'
+import SearchField from '@/components/SearchField.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useLoader } from '@/composables/useLoader'
 import { MaterialSpec } from '@/domain/material'
-import { formatCurrency, formatNumber, hardwareKindLabels, materialKindLabels, materialUnitLabels } from '@/lib/format'
+import { formatNumber, hardwareKindLabels, materialKindLabels, materialUnitLabels } from '@/lib/format'
 import { MATERIAL_KIND_OPTIONS, optionOf } from '@/lib/options'
 import { matches } from '@/lib/text'
-import { useFurnitureModulesStore, useFurnitureStore, useMaterialsStore, useSettingsStore } from '@/stores'
+import { useFurnitureModulesStore, useFurnitureStore, useMaterialsStore } from '@/stores'
 
 const LOW_STOCK = 2
 
 const materials = useMaterialsStore()
 const furniture = useFurnitureStore()
 const modules = useFurnitureModulesStore()
-const settingsStore = useSettingsStore()
+const { money } = useMoney()
+const { attempt } = useAttempt()
 const loader = useLoader(materials.load, furniture.load, modules.load)
 
 const search = ref('')
@@ -106,14 +109,12 @@ async function confirmDelete() {
   if (!material || usedBy.value.length)
     return
 
-  try {
+  await attempt('Não foi possível excluir.', async () => {
     await materials.remove(material.id)
-    toast.success(`${material.name} removido.`)
     deleting.value = null
-  }
-  catch (error) {
-    toast.error('Não foi possível excluir.', { description: ApiError.from(error).describe() })
-  }
+
+    return `${material.name} removido.`
+  })
 }
 </script>
 
@@ -137,10 +138,7 @@ async function confirmDelete() {
     <Card>
       <CardContent class="space-y-4">
         <div class="flex flex-wrap gap-2">
-          <div class="relative min-w-60 flex-1">
-            <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
-            <Input v-model="search" placeholder="Buscar material…" class="pl-10" />
-          </div>
+          <SearchField v-model="search" class="min-w-60 flex-1" placeholder="Buscar material…" aria-label="Buscar material" />
           <Select v-model="kind">
             <SelectTrigger class="w-48">
               <SelectValue />
@@ -199,7 +197,7 @@ async function confirmDelete() {
                 {{ sizeOf(material) }}
               </TableCell>
               <TableCell class="text-right tabular-nums">
-                {{ formatCurrency(Number(material.unit_price), settingsStore.settings.currency) }}
+                {{ money(Number(material.unit_price)) }}
                 <span class="text-muted-foreground text-xs">/ {{ materialUnitLabels[material.unit] }}</span>
               </TableCell>
               <TableCell class="text-right">
@@ -230,9 +228,9 @@ async function confirmDelete() {
     </Card>
     </LoadGate>
 
-    <MaterialFormDialog v-model:open="formOpen" :material="editing" :submit="submit" :currency="settingsStore.settings.currency" :finishes="materials.items.filter(m => m.kind === 'finish')" />
+    <MaterialFormDialog v-model:open="formOpen" :material="editing" :submit="submit" :finishes="materials.items.filter(m => m.kind === 'finish')" />
 
-    <ImportMaterialsDialog v-model:open="importOpen" :currency="settingsStore.settings.currency" />
+    <ImportMaterialsDialog v-model:open="importOpen" />
 
     <ConfirmDialog
       v-model:open="deleteOpen"

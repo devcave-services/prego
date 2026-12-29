@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde_json::json;
 
 use super::textures::IMAGE_NAME;
-use crate::http::middleware::Current;
+use crate::http::middleware::{Current, Visible};
 use crate::models::{
     Furniture, FurnitureModule, HardwareKind, Material, MaterialFamily, MaterialKind, MaterialTexture, MaterialUnit,
     Member, SectionShape,
@@ -133,27 +133,20 @@ pub async fn store(
     Ok(Created(material))
 }
 
-pub async fn show(Current(member): Current<Member>, material: Material) -> laravel::Result<Json<Material>> {
-    member.ensure_owns(&material)?;
-
-    Ok(Json(material))
+pub async fn show(Visible(material): Visible<Material>) -> Json<Material> {
+    Json(material)
 }
 
 pub async fn update(
-    Current(member): Current<Member>,
-    mut material: Material,
+    Visible(mut material): Visible<Material>,
     Valid(input): Valid<MaterialInput>,
 ) -> laravel::Result<Json<Material>> {
-    member.ensure_owns(&material)?;
-
     update!(material { ..input }).await?;
 
     Ok(Json(material))
 }
 
-pub async fn destroy(Current(member): Current<Member>, material: Material) -> laravel::Result<NoContent> {
-    member.ensure_owns(&material)?;
-
+pub async fn destroy(Visible(material): Visible<Material>) -> laravel::Result<NoContent> {
     if is_used_by_furniture(&material).await? {
         laravel::abort!(409, "O material \"{}\" é usado por um ou mais móveis.", material.name);
     }
@@ -169,23 +162,19 @@ pub async fn destroy(Current(member): Current<Member>, material: Material) -> la
 async fn is_used_by_furniture(material: &Material) -> laravel::Result<bool> {
     let usage = json!([{ "material_id": material.id }]);
 
-    let count = Furniture::query()
+    Furniture::query()
         .filter(Furniture::tenant_id.eq(material.tenant_id))
         .filter(Furniture::parts.json_contains(usage.clone()) | Furniture::accessories.json_contains(usage))
-        .count()
-        .await?;
-
-    Ok(count > 0)
+        .exists()
+        .await
 }
 
 async fn is_used_by_modules(material: &Material) -> laravel::Result<bool> {
     let usage = json!([{ "material_id": material.id }]);
 
-    let count = FurnitureModule::query()
+    FurnitureModule::query()
         .filter(FurnitureModule::tenant_id.eq(material.tenant_id))
         .filter(FurnitureModule::parts.json_contains(usage.clone()) | FurnitureModule::accessories.json_contains(usage))
-        .count()
-        .await?;
-
-    Ok(count > 0)
+        .exists()
+        .await
 }

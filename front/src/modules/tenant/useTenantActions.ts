@@ -1,28 +1,11 @@
 import type { ReceivedInvitation } from '@/types'
-import { ref } from 'vue'
-import { toast } from 'vue-sonner'
-import { ApiError } from '@/api'
+import { useAttempt } from '@/composables/useAttempt'
 import { useAuthStore } from '@/stores/auth'
 
 /** What the user does about their tenants ("empresas"). Each action tells how it went and answers whether it did. */
 export function useTenantActions() {
   const auth = useAuthStore()
-  const busy = ref(false)
-
-  async function attempt(failure: string, action: () => Promise<string>): Promise<boolean> {
-    busy.value = true
-    try {
-      toast.success(await action())
-      return true
-    }
-    catch (error) {
-      toast.error(failure, { description: ApiError.from(error).describe() })
-      return false
-    }
-    finally {
-      busy.value = false
-    }
-  }
+  const { busy, attempt } = useAttempt()
 
   function open(name: string) {
     return attempt('Não foi possível criar a empresa.', async () => {

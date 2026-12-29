@@ -3,6 +3,8 @@ import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import * as THREE from 'three'
 import { clone as cloneModel } from 'three/addons/utils/SkeletonUtils.js'
 import { shallowRef } from 'vue'
+import { api } from '@/api'
+import { useSceneModelsStore } from '@/stores'
 import { disposeObject } from './dispose'
 import { SELECTED } from './theme'
 import { degToRad, mm } from './units'
@@ -77,14 +79,8 @@ export class ModelLibrary {
   /** Changes when a model finishes loading, so what was drawn without it knows to draw again. */
   readonly revision = shallowRef(0)
 
-  private urlOf: (id: number) => string | null = () => null
   private readonly loading = new Map<string, Promise<LoadedModel | null>>()
   private readonly ready = new Map<string, LoadedModel | null>()
-
-  /** How to find a model's file from its id. */
-  connect(urlOf: (id: number) => string | null) {
-    this.urlOf = urlOf
-  }
 
   peek(id: number): LoadedModel | null {
     return this.ready.get(this.urlOf(id) ?? '') ?? null
@@ -117,6 +113,11 @@ export class ModelLibrary {
   /** Loads the models of all these objects. */
   async loadAll(objects: Iterable<Pick<SceneObject, 'model_id'>>): Promise<void> {
     await Promise.all([...new Set([...objects].map(o => o.model_id))].map(id => this.load(id)))
+  }
+
+  private urlOf(id: number): string | null {
+    const model = useSceneModelsStore().find(id)
+    return model ? api.sceneModels.fileUrl(model.file) : null
   }
 }
 

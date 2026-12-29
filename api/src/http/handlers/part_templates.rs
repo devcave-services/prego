@@ -5,14 +5,13 @@ use laravel::validation::Rules;
 use schemars::JsonSchema;
 
 use crate::http::handlers::Restored;
-use crate::http::handlers::furniture::only_own_material;
 use crate::http::handlers::recipes;
-use crate::http::handlers::room_types::only_known_rooms;
-use crate::http::middleware::Current;
+use crate::http::handlers::references::{only_known_rooms, only_own_material};
+use crate::http::middleware::{Current, Visible};
 use crate::models::{
     Entry, HingeEdge, Member, PartRole, PartTemplate, PieceCategory, TemplateBehavior, TemplatePlacement, new_key,
 };
-use crate::services::carpentry::{MaterialSlot, Recipe, Supplies};
+use crate::services::carpentry::{MaterialSlot, Recipe};
 
 #[laravel::input(fills = PartTemplate)]
 #[derive(JsonSchema)]
@@ -58,10 +57,10 @@ pub struct PartTemplateInput {
 impl PartTemplateInput {
     /// A piece may only use the tenant's own material and the room types it sees.
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let member = Current::of(request)?;
-        let rules = only_own_material(rules, &member.tenant, "material_id");
+        let tenant = &Current::of(request)?.tenant;
+        let rules = only_own_material(rules, tenant, "material_id");
 
-        Ok(only_known_rooms(rules, Some(&member.tenant), self.rooms.len()))
+        only_known_rooms(rules, Some(tenant), &self.rooms).await
     }
 }
 
@@ -73,7 +72,7 @@ pub async fn store(
     Current(member): Current<Member>,
     Valid(input): Valid<PartTemplateInput>,
 ) -> laravel::Result<Created<Entry<PartTemplate>>> {
-    recipes::check_piece(input.recipe.as_ref(), &Supplies::of(&member.tenant).await?)?;
+    recipes::check_piece(input.recipe.as_ref(), &member.tenant).await?;
 
     let template = create!(PartTemplate {
         tenant_id: member.tenant.id,
@@ -85,50 +84,28 @@ pub async fn store(
     Ok(Created(template.into_entry().await?))
 }
 
-pub async fn show(
-    Current(member): Current<Member>,
-    part_template: PartTemplate,
-) -> laravel::Result<Json<Entry<PartTemplate>>> {
-    member.ensure_sees(&part_template)?;
-
+pub async fn show(Visible(part_template): Visible<PartTemplate>) -> laravel::Result<Json<Entry<PartTemplate>>> {
     Ok(Json(part_template.into_entry().await?))
 }
 
 /// Changing a shared piece makes the tenant's own version of it, which takes its place.
 pub async fn update(
     Current(member): Current<Member>,
-    part_template: PartTemplate,
+    Visible(part_template): Visible<PartTemplate>,
     Valid(input): Valid<PartTemplateInput>,
 ) -> laravel::Result<Json<Entry<PartTemplate>>> {
-    member.ensure_sees(&part_template)?;
-    recipes::check_piece(input.recipe.as_ref(), &Supplies::of(&member.tenant).await?)?;
+    recipes::check_piece(input.recipe.as_ref(), &member.tenant).await?;
 
-    let (key, position) = (part_template.key.clone(), part_template.position);
-    let template = match part_template.version_of(&member.tenant).await? {
-        Some(mut version) => {
-            update!(version { ..input }).await?;
-            version
-        }
-        None => {
-            create!(PartTemplate {
-                tenant_id: member.tenant.id,
-                key,
-                position,
-                ..input
-            })
-            .await?
-        }
-    };
+    let mut template = part_template.version_of(&member.tenant).await?;
+    update!(template { ..input }).await?;
 
     Ok(Json(template.into_entry().await?))
 }
 
 /// Deleting the tenant's version of a shared piece brings the shared one back.
 pub async fn destroy(
-    Current(member): Current<Member>,
-    part_template: PartTemplate,
+    Visible(part_template): Visible<PartTemplate>,
 ) -> laravel::Result<Json<Restored<Entry<PartTemplate>>>> {
-    member.ensure_sees(&part_template)?;
     if part_template.tenant_id.is_none() {
         laravel::abort!(409, "As peças que vêm prontas não podem ser excluídas.");
     }

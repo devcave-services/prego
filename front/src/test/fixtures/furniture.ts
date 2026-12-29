@@ -1,5 +1,5 @@
 import type { Furniture, FurnitureInput } from '@/types'
-import { DEFAULT_FASTENING } from '@/domain/furniture'
+import { DEFAULT_FASTENING } from '@/engine/rules'
 import { boundingBox, makePart } from '@/lib/parts'
 import { furnitureExample } from './catalog'
 import { MDF_FREIJO_18 } from './materials'

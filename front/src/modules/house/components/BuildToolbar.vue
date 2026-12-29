@@ -1,17 +1,14 @@
 <script setup lang="ts">
-import type { BuildTool, WallHeight } from '@/modules/house/buildTools'
-import type { LightKind } from '@/types'
+import type { WallHeight } from '@/modules/house/buildTools'
 import { computed } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { LIGHT_KIND_OPTIONS } from '@/lib/options'
 import { BUILD_TOOLS } from '@/modules/house/buildTools'
+import { useHouseSession } from '@/modules/house/editor/HouseSession'
 
 /** The building tools at the bottom of the plan, with what the chosen one does. */
-const tool = defineModel<BuildTool>('tool', { required: true })
-const wallHeight = defineModel<WallHeight>('wallHeight', { required: true })
-
-const lightKind = defineModel<LightKind>('lightKind', { required: true })
+const { tool, wallHeight, lightKind } = useHouseSession().view
 
 const current = computed(() => BUILD_TOOLS.find(t => t.value === tool.value)!)
 const HEIGHTS: Array<{ value: WallHeight, label: string }> = [

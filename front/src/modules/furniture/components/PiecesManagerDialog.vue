@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { PartTemplateEntry } from '@/types'
-import { Box, Pencil, Plus, RotateCcw, Search, Trash2 } from '@lucide/vue'
+import { Box, Pencil, Plus, RotateCcw, Trash2 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import ShapeIcon from '@/components/ShapeIcon.vue'
 import { Badge } from '@/components/ui/badge'
+import SearchField from '@/components/SearchField.vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { usePieceShapes } from '@/composables/usePieceShapes'
 import { placementLabels } from '@/domain/pieces'
 import { formatNumber, originLabels, pieceCategoryLabels } from '@/lib/format'
@@ -56,10 +56,7 @@ function remove(piece: PartTemplateEntry) {
           As suas e as que vêm prontas. Mudar uma pronta cria a versão da sua empresa; restaurar traz a original de volta.
         </DialogDescription>
       </DialogHeader>
-      <div class="relative">
-        <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-        <Input v-model="query" placeholder="Buscar peça…" aria-label="Buscar peça" class="pl-8" />
-      </div>
+      <SearchField v-model="query" placeholder="Buscar peça…" aria-label="Buscar peça" />
       <ul class="-mx-1 max-h-[55svh] space-y-1 overflow-y-auto px-1">
         <li v-for="piece in listed" :key="piece.id" class="hover:bg-muted/60 flex items-center gap-3 rounded-md border px-3 py-2" :data-testid="`managed-${piece.key}`">
           <ShapeIcon v-if="shapes.get(piece.id)" :shape="shapes.get(piece.id)!" class="size-9 shrink-0" />

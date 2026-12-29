@@ -85,7 +85,7 @@ impl ContactMessage {
 
 /// Shows that sending works.
 #[derive(Mailable)]
-#[mail(subject = "O e-mail do Martello está funcionando")]
+#[mail(subject = "O e-mail do Martellus está funcionando")]
 pub struct TestMessage {
     pub mailer: String,
 }

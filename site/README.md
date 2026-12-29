@@ -1,6 +1,6 @@
-# Site do Martello
+# Site do Martellus
 
-A página que apresenta o Martello, separada da aplicação. Vue 3 e three.js, sem servidor: o
+A página que apresenta o Martellus, separada da aplicação. Vue 3 e three.js, sem servidor: o
 `npm run build` escreve o HTML com todo o texto dentro, para os buscadores lerem sem executar nada.
 
 ```bash
@@ -19,7 +19,7 @@ npm run preview
 | `src/api.ts` | O envio do formulário de contato |
 | `src/scene/Stage.ts` | A câmera, as cores de fundo e o que acontece em cada ponto da rolagem |
 | `src/scene/{HammerScene,Sideboard,RoomScene}.ts` | O martelo, o aparador e a sala |
-| `src/scene/showcase.json` | O aparador, calculado pelo motor da aplicação |
+| `src/scene/{showcase,totals}.json` | O aparador e os números dele nos textos, calculados pelo motor da aplicação |
 | `public/shots/` | Fotos da aplicação (1600 × 1000), com os dados de exemplo |
 | `src/llms.ts` | O `llms.txt` |
 | `scripts/prerender.mjs` | Escreve um HTML por página e idioma, o sitemap e o `llms.txt` |

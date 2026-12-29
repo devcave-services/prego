@@ -3,7 +3,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::json;
+use laravel::http::sse::{Event, Sender};
+use laravel::prelude::*;
+use serde_json::{Value, json};
 use strands::models::Model;
 use strands::models::openai::{OpenAIApi, OpenAIClientConfig, OpenAIModel};
 use strands::{
@@ -62,6 +64,21 @@ pub fn retry_strategy(attempts: u32) -> strands::Result<Vec<RetryStrategy>> {
     )?;
 
     Ok(vec![RetryStrategy::model(strategy)])
+}
+
+/// Tells the client that something happened.
+pub async fn send(sender: &Sender, name: &str, data: Value) -> laravel::Result<()> {
+    sender.send(Event::new(name, Json(data))).await
+}
+
+/// Tells the client, in words for the user, why there won't be an answer.
+pub async fn send_error(sender: &Sender, message: &str) -> laravel::Result<()> {
+    send(sender, "error", json!({ "message": message })).await
+}
+
+/// An agent that couldn't even be set up.
+pub fn setup_error(error: strands::Error) -> laravel::Error {
+    laravel::abort_with(500, format!("Assistente: {error}"))
 }
 
 /// What to say when a model call fails, in the user's words rather than the SDK's.

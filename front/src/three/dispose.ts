@@ -3,7 +3,7 @@ import * as THREE from 'three'
 /** Frees GPU resources of an object tree, skipping resources flagged as shared. */
 export function disposeObject(root: THREE.Object3D) {
   root.traverse((object) => {
-    if (object instanceof THREE.Light)
+    if (object instanceof THREE.Light || object instanceof THREE.InstancedMesh)
       object.dispose()
 
     const { geometry, material } = object as THREE.Mesh

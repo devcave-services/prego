@@ -1,42 +1,29 @@
 <script setup lang="ts">
-import type { FurniturePart, Material, PartRole, SceneObject } from '@/types'
+import type { PartRole } from '@/types'
 import { Archive, Box, ChevronDown, CircleAlert, Copy, DoorOpen, Plus, Trash2, TriangleAlert } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import ColorSwatch from '@/components/ColorSwatch.vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { formatMm, partRoleLabels } from '@/lib/format'
+import { useDesigner } from '@/modules/furniture/designer/Designer'
+import { useMaterialsStore } from '@/stores'
 
 /** The parts of the furniture by role, and the 3D models that decorate it. */
-const props = defineProps<{
-  parts: FurniturePart[]
-  materials: Map<number, Material>
-  selectedUids: string[]
-  levels: Map<string, 'warning' | 'error'>
-  /** Parts that open (doors, drawers), marked in the list. */
-  moving: Map<string, 'hinge' | 'slide'>
-  /** Imported 3D models on the furniture. */
-  objects: SceneObject[]
-  selectedObjectUid: string | null
-}>()
+const designer = useDesigner()
+const { draft, view, selection, analysis, parts } = designer
+const { uids: selectedUids } = selection.parts
+const { objectUid } = selection
+const { levels } = analysis
+const materials = useMaterialsStore()
 
-const emit = defineEmits<{
-  /** `add` with Ctrl or Shift held: toggles the part in the selection. */
-  select: [uid: string, add: boolean]
-  /** Right click on a part. */
-  menu: [uid: string, x: number, y: number]
-  addModel: []
-  selectObject: [uid: string]
-  objectMenu: [uid: string, x: number, y: number]
-  duplicate: []
-  remove: []
-}>()
-
+/** Parts that open (doors, drawers), marked in the list. */
+const moving = computed(() => new Map(analysis.mechanisms.value.flatMap(m => m.part_uids.map(uid => [uid, m.kind] as const))))
 const order: PartRole[] = ['structure', 'shelf', 'adjustable_shelf', 'back', 'door', 'drawer_front', 'drawer']
 const collapsed = ref(new Set<PartRole>())
 
 const groups = computed(() => order
-  .map(role => ({ role, parts: props.parts.filter(p => p.role === role) }))
+  .map(role => ({ role, parts: draft.value.parts.filter(p => p.role === role) }))
   .filter(g => g.parts.length))
 
 function toggle(role: PartRole) {
@@ -55,14 +42,14 @@ function toggle(role: PartRole) {
           Peças
         </h2>
         <p class="text-muted-foreground text-xs">
-          {{ parts.length }} {{ parts.length === 1 ? 'peça' : 'peças' }}<template v-if="selectedUids.length > 1">, {{ selectedUids.length }} selecionadas</template>
+          {{ draft.parts.length }} {{ draft.parts.length === 1 ? 'peça' : 'peças' }}<template v-if="selectedUids.length > 1">, {{ selectedUids.length }} selecionadas</template>
         </p>
       </div>
       <div class="flex gap-0.5">
-        <Button variant="ghost" size="icon-sm" title="Duplicar (Ctrl+D)" aria-label="Duplicar peça" :disabled="!selectedUids.length" @click="emit('duplicate')">
+        <Button variant="ghost" size="icon-sm" title="Duplicar (Ctrl+D)" aria-label="Duplicar peça" :disabled="!selectedUids.length" @click="parts.duplicate()">
           <Copy />
         </Button>
-        <Button variant="ghost" size="icon-sm" title="Excluir (Delete)" aria-label="Excluir peça" :disabled="!selectedUids.length" @click="emit('remove')">
+        <Button variant="ghost" size="icon-sm" title="Excluir (Delete)" aria-label="Excluir peça" :disabled="!selectedUids.length" @click="parts.remove()">
           <Trash2 />
         </Button>
       </div>
@@ -87,10 +74,10 @@ function toggle(role: PartRole) {
                 class="hover:bg-muted flex w-full items-center gap-2 rounded-md px-2 py-1 text-left"
                 :class="{ 'bg-selected ring-primary/30 ring-1': selectedUids.includes(part.uid) }"
                 :aria-pressed="selectedUids.includes(part.uid)"
-                @click="event => emit('select', part.uid, event.ctrlKey || event.metaKey || event.shiftKey)"
-                @contextmenu.prevent="event => emit('menu', part.uid, event.clientX, event.clientY)"
+                @click="event => selection.pick(part.uid, event.ctrlKey || event.metaKey || event.shiftKey)"
+                @contextmenu.prevent="event => designer.openPartMenu(part.uid, event.clientX, event.clientY)"
               >
-                <ColorSwatch :color="materials.get(part.material_id)?.color ?? '#a1a1aa'" :texture="materials.get(part.material_id)?.texture" />
+                <ColorSwatch :color="materials.find(part.material_id)?.color ?? '#a1a1aa'" :texture="materials.find(part.material_id)?.texture" />
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-[13px]">{{ part.name }}</span>
                   <span class="text-muted-foreground block text-[11px] tabular-nums">
@@ -111,27 +98,27 @@ function toggle(role: PartRole) {
         <section class="mb-1">
           <div class="text-muted-foreground flex items-center gap-1 px-1.5 py-1 text-[11px] font-medium">
             <Box class="size-3" /> Decoração
-            <Button variant="ghost" size="xs" class="ml-auto normal-case" title="Plantas, vasos, TV… só para ilustrar" data-testid="add-model" @click="emit('addModel')">
+            <Button variant="ghost" size="xs" class="ml-auto normal-case" title="Plantas, vasos, TV… só para ilustrar" data-testid="add-model" @click="view.open('models')">
               <Plus /> Modelo 3D
             </Button>
           </div>
           <ul class="space-y-px">
-            <li v-for="object in objects" :key="object.uid">
+            <li v-for="object in draft.decorations" :key="object.uid">
               <button
                 type="button"
                 class="hover:bg-muted block w-full truncate rounded-md px-2 py-1 text-left text-[13px]"
-                :class="{ 'bg-selected ring-primary/30 ring-1': object.uid === selectedObjectUid }"
-                :aria-pressed="object.uid === selectedObjectUid"
+                :class="{ 'bg-selected ring-primary/30 ring-1': object.uid === objectUid }"
+                :aria-pressed="object.uid === objectUid"
                 data-testid="furniture-object"
-                @click="emit('selectObject', object.uid)"
-                @contextmenu.prevent="event => emit('objectMenu', object.uid, event.clientX, event.clientY)"
+                @click="selection.selectObject(object.uid)"
+                @contextmenu.prevent="event => designer.openObjectMenu(object.uid, event.clientX, event.clientY)"
               >
                 {{ object.name }}
               </button>
             </li>
           </ul>
         </section>
-        <p v-if="!parts.length" class="text-muted-foreground p-4 text-center text-xs">
+        <p v-if="!draft.parts.length" class="text-muted-foreground p-4 text-center text-xs">
           Nenhuma peça ainda. Escolha uma na aba Peças, ou comece por um módulo pronto.
         </p>
       </div>

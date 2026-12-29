@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { RoomFilter as Room } from '@/domain/modules'
 import type { BuiltModule, FurnitureInput, ModuleSection } from '@/types'
-import { Search, Sparkles } from '@lucide/vue'
+import { Sparkles } from '@lucide/vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import ModuleConfigurator from '@/components/catalog/ModuleConfigurator.vue'
 import RoomFilter from '@/components/catalog/RoomFilter.vue'
 import ShapeIcon from '@/components/ShapeIcon.vue'
+import SearchField from '@/components/SearchField.vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -71,10 +72,7 @@ function submit() {
       <form id="generate-form" class="grid gap-6 md:grid-cols-2" @submit.prevent="submit">
         <div class="flex min-w-0 flex-col gap-2 md:h-[60svh]">
           <RoomFilter v-model="room" compact />
-          <div class="relative">
-            <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-            <Input v-model="query" placeholder="Buscar…" aria-label="Buscar módulo" class="pl-8" data-testid="generate-search" @keydown.enter.prevent />
-          </div>
+          <SearchField v-model="query" placeholder="Buscar…" aria-label="Buscar módulo" data-testid="generate-search" @keydown.enter.prevent />
           <div class="max-h-72 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1 md:max-h-none">
             <section v-for="group in sections" :key="group.section" class="space-y-1.5">
               <h3 class="text-muted-foreground text-xs font-medium">

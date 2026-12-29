@@ -1,27 +1,26 @@
 import type { ComputedRef, InjectionKey, Ref } from 'vue'
 import type { FurnitureMotion } from './useFurnitureMotion'
 import type { DesignSubject } from './DesignSubject'
+import type { MenuHandle } from '@/composables/EditorView'
+import type { ObjectSpot } from '@/composables/ObjectActions'
+import type { Box } from '@/engine'
 import type { BuiltModule, FurnitureInput, PartTemplateEntry, SceneModel } from '@/types'
 import { computed, inject, nextTick, provide, ref, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { DocumentEditor } from '@/composables/DocumentEditor'
+import { ObjectActions } from '@/composables/ObjectActions'
 import { FurnitureDocument, normalizeFurniture } from '@/domain/furniture'
 import { SceneObjects } from '@/domain/scene'
+import { partBox } from '@/engine'
 import { useMaterialsStore } from '@/stores'
 import { CatalogActions } from './CatalogActions'
 import { DesignAnalysis } from './DesignAnalysis'
 import { DesignerView } from './DesignerView'
 import { DesignSelection } from './DesignSelection'
-import { ModelActions } from './ModelActions'
 import { PaletteActions } from './PaletteActions'
 import { PartActions } from './PartActions'
 import { useFurnitureMotion } from './useFurnitureMotion'
-
-/** A right-click menu. */
-export interface MenuHandle {
-  show: (x: number, y: number) => void
-}
 
 /**
  * One session of the full-screen designer, on a furniture or on a module: the
@@ -39,7 +38,7 @@ export class Designer {
   readonly selection: DesignSelection
   readonly motion: FurnitureMotion
   readonly parts: PartActions
-  readonly models: ModelActions
+  readonly models: ObjectActions
   readonly palette: PaletteActions
   readonly catalog: CatalogActions
   readonly partMenu = shallowRef<MenuHandle | null>(null)
@@ -49,12 +48,12 @@ export class Designer {
 
   private readonly router = useRouter()
   private saved: Awaited<ReturnType<DesignSubject['save']>> | null = null
-  private beforeGesture = ''
 
   constructor(source: FurnitureInput, subject: DesignSubject) {
     this.subject = subject
     this.editor = new DocumentEditor(source, {
       isNew: subject.isNew,
+      unnamed: `Dê um nome ao ${subject.noun} antes de salvar.`,
       persist: async (draft) => {
         this.saved = await subject.save(draft)
       },
@@ -67,7 +66,13 @@ export class Designer {
     this.selection = new DesignSelection(this.doc, this.objects, this.analysis, this.view)
     this.motion = useFurnitureMotion(this.draft, this.analysis.mechanisms, computed(() => useMaterialsStore().byId))
     this.parts = new PartActions(this.doc, this.selection)
-    this.models = new ModelActions(this.objects, this.selection, this.analysis, this.view)
+    this.models = new ObjectActions({
+      objects: this.objects,
+      selected: this.selection.object,
+      select: uid => this.selection.selectObject(uid),
+      spot: () => this.modelSpot(),
+      surfaceFor: (uid, on) => this.view.viewport.value?.surfaceFor(uid, on) ?? 0,
+    })
     this.palette = new PaletteActions(this.doc, this.selection)
     this.catalog = new CatalogActions(this.doc, this.selection, this.analysis, this.palette)
   }
@@ -76,10 +81,6 @@ export class Designer {
     // Saving a shared module makes a version of the tenant's own, which nobody wants without having changed it...
     if (!this.editor.dirty.value)
       return
-    if (!this.draft.value.name.trim()) {
-      toast.error(`Dê um nome ao ${this.subject.noun} antes de salvar.`)
-      return
-    }
     if (!await this.editor.save() || !this.saved)
       return
 
@@ -106,19 +107,6 @@ export class Designer {
   replaceDraft(furniture: FurnitureInput): void {
     this.draft.value = normalizeFurniture({ ...this.draft.value, ...furniture })
     this.selection.parts.set(this.selection.uids.filter(uid => this.doc.value.part(uid)))
-  }
-
-  /** A whole drag in the 3D view is one undo step, even with pauses in the middle. */
-  gesture(active: boolean): void {
-    const { history } = this.editor
-    const now = JSON.stringify([this.draft.value.parts, this.draft.value.decorations])
-    if (active) {
-      this.beforeGesture = now
-      history.pause()
-    }
-    else {
-      history.resume(now !== this.beforeGesture)
-    }
   }
 
   /** Acts on the whole selection when the part is in it, else on that part; on empty space, on the furniture. */
@@ -151,6 +139,16 @@ export class Designer {
   insertModel(model: SceneModel): void {
     this.backToEditing()
     this.models.insert(model)
+  }
+
+  /** On top of the selected part, or of the furniture. */
+  private modelSpot(): ObjectSpot {
+    const part = this.selection.part.value
+    const { width_mm, height_mm, depth_mm } = this.analysis.bounds.value
+    const { min, max } = part ? partBox(part) : { min: [0, 0, 0], max: [width_mm, height_mm, depth_mm] } satisfies Box
+    const [x_mm, z_mm] = [0, 2].map(axis => Math.round((min[axis]! + max[axis]!) / 2)) as [number, number]
+
+    return { at: { x_mm, y_mm: Math.round(max[1]), z_mm }, near: 50, step: 150 }
   }
 
   /** Out of the test and the fastening modes, where new parts couldn't be moved. */

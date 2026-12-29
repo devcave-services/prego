@@ -1,20 +1,19 @@
 import type { Designer } from './Designer'
 import type { CameraView, DesignerGizmo } from './DesignerView'
 import type { Ref } from 'vue'
-import { useEventListener } from '@vueuse/core'
+import type { Shortcut } from '@/composables/useShortcuts'
+import { useShortcuts } from '@/composables/useShortcuts'
 import { partClipboard } from './partClipboard'
 
 const CAMERAS: Record<string, CameraView> = { 1: '3d', 2: 'front', 3: 'side', 4: 'top' }
 const GIZMOS: Record<string, DesignerGizmo> = { g: 'move', e: 'rotate', s: 'resize', p: 'fasten' }
-/** Where the keyboard belongs to something else. */
-const TYPING = 'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"], [role="listbox"]'
 
-/** The keyboard of the designer. Shortcuts answer false to leave the key to the browser. */
+/** The keyboard of the designer. */
 export function useDesignerShortcuts(designer: Designer): void {
   const { editor: { history }, view, selection, motion, parts, models } = designer
   const toggles: Record<string, Ref<boolean>> = { f: view.fasteners, c: view.dimensions, x: view.xray, m: view.magnet, t: motion.active }
 
-  const withCtrl: Record<string, (event: KeyboardEvent) => unknown> = {
+  const ctrl: Record<string, Shortcut> = {
     z: event => (event.shiftKey ? history.redo() : history.undo()),
     y: () => history.redo(),
     a: () => selection.parts.set(designer.doc.value.parts.map(p => p.uid)),
@@ -61,29 +60,17 @@ export function useDesignerShortcuts(designer: Designer): void {
       parts.turn(event.shiftKey ? 0 : 1)
   }
 
-  const plain: Record<string, (event: KeyboardEvent) => unknown> = { delete: remove, backspace: remove, escape, home: () => view.frame(), r: turn }
-
-  useEventListener('keydown', (event: KeyboardEvent) => {
-    if ((event.target as HTMLElement).closest(TYPING))
-      return
-
-    const key = event.key.toLowerCase()
-    if (event.ctrlKey || event.metaKey) {
-      const shortcut = withCtrl[key]
-      if (shortcut && shortcut(event) !== false)
-        event.preventDefault()
-      return
-    }
-    if (event.altKey)
-      return
-
-    if (plain[key])
-      plain[key](event)
-    else if (CAMERAS[key])
-      view.viewport.value?.setView(CAMERAS[key])
-    else if (GIZMOS[key] && !motion.active.value)
-      view.gizmo.value = GIZMOS[key]
-    else if (toggles[key])
-      toggles[key].value = !toggles[key].value
+  useShortcuts({
+    ctrl,
+    plain: {
+      ...Object.fromEntries(Object.entries(toggles).map(([key, shown]) => [key, () => { shown.value = !shown.value }])),
+      ...Object.fromEntries(Object.entries(CAMERAS).map(([key, camera]) => [key, () => view.viewport.value?.setView(camera)])),
+      ...Object.fromEntries(Object.entries(GIZMOS).map(([key, gizmo]) => [key, () => !motion.active.value && (view.gizmo.value = gizmo)])),
+      delete: remove,
+      backspace: remove,
+      escape,
+      home: () => view.frame(),
+      r: turn,
+    },
   })
 }

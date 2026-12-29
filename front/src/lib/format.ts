@@ -195,16 +195,31 @@ export function formatCurrency(value: number, currency = 'EUR'): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(value)
 }
 
+/** Building a formatter costs far more than using it, and the analysis writes hundreds of numbers at each step of a drag. */
+const formatters = new Map<string, Intl.NumberFormat>()
+
+function format(value: number, minimumFractionDigits: number, maximumFractionDigits: number): string {
+  const key = `${minimumFractionDigits}-${maximumFractionDigits}`
+  let formatter = formatters.get(key)
+  if (!formatter)
+    formatters.set(key, formatter = new Intl.NumberFormat('pt-BR', { minimumFractionDigits, maximumFractionDigits }))
+
+  return formatter.format(value)
+}
+
+/** Always with this many decimals. */
 export function formatNumber(value: number, fractionDigits = 0): string {
-  return new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  }).format(value)
+  return format(value, fractionDigits, fractionDigits)
+}
+
+/** With the decimals it has, up to `most`. */
+export function formatDecimal(value: number, most = 3): string {
+  return format(value, 0, most)
 }
 
 /** A length in mm, with a decimal only when it has one (gaps make sizes like 448,5). */
 export function formatMm(value: number): string {
-  return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(value)
+  return formatDecimal(value, 1)
 }
 
 export function formatDims(...dims: Array<number | null | undefined>): string {
@@ -223,8 +238,4 @@ export function uid(): string {
     return crypto.randomUUID()
 
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
-}
-
-export function nowIso(): string {
-  return new Date().toISOString()
 }

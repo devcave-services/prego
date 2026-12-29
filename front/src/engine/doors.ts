@@ -3,7 +3,8 @@ import type { Context } from './context'
 import type { Front } from './gaps'
 import type { Contact } from './geometry'
 import type { Axis, Box, Check, FastenerLine, Joint, ResolvedMechanism } from './types'
-import { capacityOf, fmt, GRAVITY, isMoving } from './context'
+import { formatNumber } from '@/lib/format'
+import { capacityOf, GRAVITY, isMoving } from './context'
 import { center, CONTACT_TOLERANCE_MM, extent, overlapOn, planeAxes, thicknessAxis } from './geometry'
 import { at, joint } from './joints'
 import { foldingStayLine, gasStrutLine, hingeLine, screwLine } from './joints/hardwareLines'
@@ -168,8 +169,8 @@ export function designDoors(ctx: Context, contacts: Contact[]): { joints: Joint[
         tip: at({ [tD]: face + dir * 12, [L]: p, [E]: cup }),
       })),
       notes: [
-        `${count} dobradiças ${EDGE_LABELS[strip.edge]} em "${strip.other.name}" para uma porta de ~${fmt(weight, 1)} kg e ${fmt(height)} mm.`,
-        `Caneco Ø 35 mm a ${fmt(CUP_FROM_EDGE_MM, 1)} mm da borda, a ~100 mm das pontas.`,
+        `${count} dobradiças ${EDGE_LABELS[strip.edge]} em "${strip.other.name}" para uma porta de ~${formatNumber(weight, 1)} kg e ${formatNumber(height)} mm.`,
+        `Caneco Ø 35 mm a ${formatNumber(CUP_FROM_EDGE_MM, 1)} mm da borda, a ~100 mm das pontas.`,
         ...(stays ? [stays.note] : []),
       ],
     }))
@@ -194,7 +195,7 @@ export function designDoors(ctx: Context, contacts: Contact[]): { joints: Joint[
         level: 'warning',
         code: 'hinge',
         title: 'Poucas dobradiças',
-        message: `"${door.name}" tem ${count} dobradiças; para ${fmt(height)} mm e ~${fmt(weight, 1)} kg o recomendado é ${recommended}.`,
+        message: `"${door.name}" tem ${count} dobradiças; para ${formatNumber(height)} mm e ~${formatNumber(weight, 1)} kg o recomendado é ${recommended}.`,
         metric: `${count} de ${recommended}`,
         hint: 'Aumente a quantidade na aba Peça ou deixe em "Automático".',
         part_uids: [door.uid],
@@ -207,8 +208,8 @@ export function designDoors(ctx: Context, contacts: Contact[]): { joints: Joint[
         level: 'warning',
         code: 'door_width',
         title: 'Porta larga demais',
-        message: `"${door.name}" tem ${fmt(width)} mm de largura. Acima de ${MAX_DOOR_WIDTH_MM} mm a porta tende a cair e empenar.`,
-        metric: `${fmt(width)} mm (máx. ${MAX_DOOR_WIDTH_MM} mm)`,
+        message: `"${door.name}" tem ${formatNumber(width)} mm de largura. Acima de ${MAX_DOOR_WIDTH_MM} mm a porta tende a cair e empenar.`,
+        metric: `${formatNumber(width)} mm (máx. ${MAX_DOOR_WIDTH_MM} mm)`,
         hint: 'Divida em duas portas ou use portas de correr.',
         part_uids: [door.uid],
       })
@@ -287,7 +288,7 @@ function stayFor(ctx: Context, kind: 'side' | 'lift' | 'drop', weightKg: number,
   if (kind === 'drop') {
     return {
       line: foldingStayLine(quantity),
-      note: `Porta basculante para baixo: ${quantity} compasso(s) seguram ~${fmt(torque, 1)} N·m quando aberta.`,
+      note: `Porta basculante para baixo: ${quantity} compasso(s) seguram ~${formatNumber(torque, 1)} N·m quando aberta.`,
     }
   }
 
@@ -296,7 +297,7 @@ function stayFor(ctx: Context, kind: 'side' | 'lift' | 'drop', weightKg: number,
 
   return {
     line: gasStrutLine(rating, quantity),
-    note: `Abre para cima: ${quantity} pistão(ões) de ${rating} N seguram ~${fmt(torque, 1)} N·m (porta na horizontal).`,
+    note: `Abre para cima: ${quantity} pistão(ões) de ${rating} N seguram ~${formatNumber(torque, 1)} N·m (porta na horizontal).`,
   }
 }
 

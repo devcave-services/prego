@@ -87,13 +87,7 @@ const spacingHint = computed(() => {
 })
 
 /** What the API accepts for a custom joint (the count is kept to a sensible 60). */
-const LIMITS = { count: [1, 60], diameter_mm: [1, 30], length_mm: [5, 400] } as const
-
-function setNumber(field: keyof typeof LIMITS, value: number | null) {
-  const rounded = value === null ? null : field === 'count' ? Math.round(value) : Math.round(value * 10) / 10
-  const [min, max] = LIMITS[field]
-  emit('update', { [field]: rounded === null ? null : Math.min(max, Math.max(min, rounded)) })
-}
+const LIMITS = { count: [1, 60], length_mm: [5, 400] } as const
 </script>
 
 <template>
@@ -128,7 +122,7 @@ function setNumber(field: keyof typeof LIMITS, value: number | null) {
             Quantidade e medidas
           </h3>
           <p class="text-muted-foreground -mt-1 text-xs">
-            Em branco, o Martello decide: quantidade {{ spacingHint }}, medida pela espessura das peças.
+            Em branco, o Martellus decide: quantidade {{ spacingHint }}, medida pela espessura das peças.
           </p>
           <div class="grid gap-3 sm:grid-cols-3">
             <NumberField
@@ -139,8 +133,9 @@ function setNumber(field: keyof typeof LIMITS, value: number | null) {
               nullable
               :min="LIMITS.count[0]"
               :max="LIMITS.count[1]"
+              :decimals="0"
               data-testid="joint-count"
-              @update:model-value="value => setNumber('count', value)"
+              @update:model-value="value => emit('update', { count: value })"
             />
             <div v-if="sizing.fields.includes('diameter')" class="grid gap-1.5">
               <span class="text-muted-foreground text-xs">Diâmetro</span>
@@ -153,7 +148,7 @@ function setNumber(field: keyof typeof LIMITS, value: number | null) {
                   :aria-checked="(override?.diameter_mm ?? null) === d"
                   class="text-muted-foreground hover:text-foreground flex-1 rounded-md px-1.5 text-xs font-medium tabular-nums"
                   :class="(override?.diameter_mm ?? null) === d ? 'bg-card text-foreground dark:bg-input/60 shadow-sm' : ''"
-                  @click="setNumber('diameter_mm', d)"
+                  @click="emit('update', { diameter_mm: d })"
                 >
                   {{ d === null ? 'auto' : joint.method === 'bolts' ? `M${d}` : formatNumber(d, d % 1 ? 1 : 0) }}
                 </button>
@@ -168,7 +163,8 @@ function setNumber(field: keyof typeof LIMITS, value: number | null) {
               nullable
               :min="LIMITS.length_mm[0]"
               :max="LIMITS.length_mm[1]"
-              @update:model-value="value => setNumber('length_mm', value)"
+              :decimals="1"
+              @update:model-value="value => emit('update', { length_mm: value })"
             />
           </div>
         </section>

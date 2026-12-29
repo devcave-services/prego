@@ -13,8 +13,9 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import FasteningToolbar from '@/modules/furniture/components/FasteningToolbar.vue'
 import { useFastenTool } from '@/modules/furniture/useFastenTool'
 import type { FastenerChoice } from '@/modules/furniture/useFastenTool'
+import ToolBar from '@/components/editor/ToolBar.vue'
+import ToolButton from '@/components/editor/ToolButton.vue'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { groupBox, GroupStretch } from '@/domain/furniture'
 import { MaterialSpec } from '@/domain/material'
 import { partBox, snapOffset } from '@/engine'
@@ -26,9 +27,8 @@ import { clearGroup } from '@/three/dispose'
 import { buildDimensions } from '@/three/dimensions'
 import { buildFastenerMarkers, FASTENER_COLORS } from '@/three/fasteners'
 import { applyEdgePalette, buildSlideRails, posePartMeshes, syncPartMeshes } from '@/three/furniture'
-import { models, objectUidOf, syncSceneObjects } from '@/three/models'
-import { ObjectDrag, showObjectHandles, surfaceUnder } from '@/three/ObjectDrag'
-import type { ObjectGizmo } from '@/three/ObjectDrag'
+import { models, objectUidOf } from '@/three/models'
+import { ObjectLayer } from '@/three/ObjectLayer'
 import { ResizeHandles } from '@/three/ResizeHandles'
 import { createLabel, createWall, labelColors } from '@/three/scene'
 import { mm, toMm } from '@/three/units'
@@ -125,8 +125,7 @@ const dimensionsGroup = new THREE.Group()
 const wallGroup = new THREE.Group()
 const loadGroup = new THREE.Group()
 const railsGroup = new THREE.Group()
-const objectsGroup = new THREE.Group()
-viewport.scene.add(objectsGroup, partsGroup, railsGroup, markersGroup, dimensionsGroup, wallGroup, loadGroup)
+viewport.scene.add(partsGroup, railsGroup, markersGroup, dimensionsGroup, wallGroup, loadGroup)
 
 const selected = computed(() => new Set(props.selectedUids))
 const selectedParts = computed(() => props.parts.filter(p => selected.value.has(p.uid)))
@@ -138,6 +137,14 @@ const transform = new TransformControls(viewport.perspective, canvas)
 transform.setTranslationSnap(0.001)
 transform.size = 0.8
 viewport.scene.add(transform.getHelper())
+
+const objects = new ObjectLayer(transform, {
+  objects: () => props.objects,
+  scenery: [partsGroup],
+  stepMm: 1,
+  change: (uid, patch) => emit('changeObject', uid, patch),
+})
+viewport.scene.add(objects.group)
 
 const previewGroup = new THREE.Group()
 viewport.scene.add(previewGroup)
@@ -177,18 +184,9 @@ transform.addEventListener('dragging-changed', (event) => {
   viewport.setOrbitEnabled(!event.value)
   emit('gesture', Boolean(event.value))
 })
-const objectModes: Partial<Record<DesignerGizmo, ObjectGizmo>> = { move: 'translate', rotate: 'rotate', resize: 'scale' }
-let objectDrag: ObjectDrag | null = null
-transform.addEventListener('mouseDown', () => {
-  const object = props.objects.find(o => o.uid === transform.object?.userData.objectUid)
-  objectDrag = object ? new ObjectDrag(object) : null
-})
 transform.addEventListener('objectChange', () => {
-  if (transform.object?.userData.objectUid) {
-    if (objectDrag)
-      emit('changeObject', transform.object.userData.objectUid, objectDrag.read(transform.object, transform.mode as ObjectGizmo, 1))
+  if (objects.holding)
     return
-  }
   // Turning is previewed on the meshes and applied once, on release...
   if (transform.mode === 'rotate')
     previewTurn()
@@ -300,35 +298,20 @@ function syncParts() {
     transform.attach(pivot)
 }
 
+const OBJECT_MODES = { move: 'translate', rotate: 'rotate', resize: 'scale' } as const
+
 /** Gives the gizmo to the selected imported model, or puts it away. */
 function holdObject() {
-  const mode = objectModes[gizmo.value]
-  const node = testing.value || !mode ? undefined : objectsGroup.children.find(child => child.userData.objectUid === props.selectedObjectUid)
-  if (!node || !mode) {
+  if (testing.value || gizmo.value === 'fasten' || !objects.hold(props.selectedObjectUid, OBJECT_MODES[gizmo.value]))
     transform.detach()
-    return
-  }
-
-  transform.setMode(mode)
-  transform.setRotationSnap(Math.PI / 12)
-  showObjectHandles(transform, mode)
-  if (transform.object !== node)
-    transform.attach(node)
 }
 
 function syncObjects() {
-  syncSceneObjects(objectsGroup, props.objects, props.selectedObjectUid)
+  objects.sync(props.selectedObjectUid)
   // They have no hinges or physics, so they'd hang in the air when something opens...
-  objectsGroup.visible = !testing.value
+  objects.group.visible = !testing.value
   if (!selectedParts.value.length)
     holdObject()
-}
-
-/** Height (mm) of what an imported model can stand on where it is. */
-function surfaceFor(uid: string, on: 'below' | 'top'): number {
-  const node = objectsGroup.children.find(child => child.userData.objectUid === uid)
-  const object = props.objects.find(o => o.uid === uid)
-  return node && object ? surfaceUnder(node, [partsGroup, objectsGroup], on === 'top' ? 50 : mm(object.y_mm + object.height_mm)) : 0
 }
 
 function syncRails() {
@@ -337,10 +320,6 @@ function syncRails() {
   if (rails.length)
     railsGroup.add(...rails)
   posePartMeshes(railsGroup, props.simulation?.transforms() ?? props.transforms)
-}
-
-function applyGizmo() {
-  syncParts()
 }
 
 function syncMarkers() {
@@ -434,7 +413,7 @@ function placeLoad(at: Vec3 | null) {
 watch(() => [props.parts, props.materials, props.selectedUids, props.levels, xray.value, props.transforms, testing.value, props.simulation], syncParts, { deep: true, immediate: true })
 watch(() => [props.objects, props.selectedObjectUid, models.revision.value, testing.value], syncObjects, { deep: true, immediate: true })
 watch(() => props.rails, syncRails, { immediate: true })
-watch([gizmo, magnet], applyGizmo)
+watch([gizmo, magnet], syncParts)
 watch(() => [props.markers, props.highlighted, showFasteners.value, testing.value], syncMarkers, { immediate: true })
 watch(boundsKey, syncFrame, { immediate: true })
 watch(() => [props.loadAt, testing.value, props.simulation, props.loadKg], () => {
@@ -464,7 +443,7 @@ viewport.onClick((event) => {
   if (!menu && (transform.dragging || transform.axis || pressedGrip))
     return
 
-  const hit = viewport.pick(event, testing.value || fastening.value ? partsGroup.children : [...partsGroup.children, ...objectsGroup.children])?.object
+  const hit = viewport.pick(event, testing.value || fastening.value ? partsGroup.children : [...partsGroup.children, ...objects.group.children])?.object
   const objectUid = objectUidOf(hit)
   if (objectUid) {
     if (menu)
@@ -687,8 +666,10 @@ function endResize(event: PointerEvent) {
 }
 
 const AXIS_LABELS = ['Largura (X)', 'Altura (Y)', 'Profundidade (Z)'] as const
-/** What the stretch is doing right now, for the overlay. */
-const resizeReadout = computed(() => {
+/** What the turn or the stretch is doing right now. */
+const readout = computed(() => {
+  if (turning.value !== null)
+    return { id: 'turn-readout', label: 'Giro', value: `${turning.value}°` }
   const current = resizing.value
   if (!current || !selectedParts.value.length)
     return null
@@ -697,7 +678,7 @@ const resizeReadout = computed(() => {
   const [part, ...others] = selectedParts.value
   const box = GroupStretch.boxOf(selectedParts.value)
   const isBar = !others.length && MaterialSpec.of(props.materials.get(part!.material_id)).isBar
-  return { label: isBar ? 'Comprimento' : AXIS_LABELS[axis], value: box.max[axis] - box.min[axis] }
+  return { id: 'resize-readout', label: isBar ? 'Comprimento' : AXIS_LABELS[axis], value: `${formatMm(box.max[axis] - box.min[axis])} mm` }
 })
 
 watch(testing, (on) => {
@@ -710,7 +691,7 @@ watch(testing, (on) => {
 
 function setView(next: CameraView = view.value) {
   view.value = next
-  const box = props.parts.length ? partsBox() : new THREE.Box3().setFromObject(objectsGroup)
+  const box = props.parts.length ? partsBox() : new THREE.Box3().setFromObject(objects.group)
   const from = views.find(v => v.value === next)!.from
 
   viewport.frame(box.isEmpty() ? new THREE.Box3(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1, 0.5)) : box, 1.35, from)
@@ -734,7 +715,7 @@ onBeforeUnmount(() => {
   handles.dispose()
 })
 
-defineExpose({ setView, surfaceFor })
+defineExpose({ setView, surfaceFor: (uid: string, on: 'below' | 'top') => objects.surfaceFor(uid, on) })
 
 const gizmos: Array<{ value: DesignerGizmo, icon: typeof Move, label: string, shortcut: string, hint: string, help: string }> = [
   { value: 'move', icon: Move, label: 'Mover', shortcut: 'G', hint: 'Arraste as peças ou o modelo 3D selecionado pelas setas.', help: 'Arraste pelas setas para mover' },
@@ -756,7 +737,7 @@ const toggles = computed(() => [
     <div ref="container" class="absolute inset-0 overflow-hidden rounded-xl" />
 
     <div class="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-2 *:pointer-events-auto">
-      <div class="bg-card/90 flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur">
+      <ToolBar>
         <Button
           v-for="(v, i) in views"
           :key="v.value"
@@ -767,65 +748,30 @@ const toggles = computed(() => [
         >
           {{ v.label }}
         </Button>
-      </div>
+      </ToolBar>
 
-      <div class="bg-card/90 flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur" role="radiogroup" aria-label="Modo">
+      <ToolBar role="radiogroup" aria-label="Modo">
         <Button size="xs" :variant="testing ? 'ghost' : 'selected'" role="radio" :aria-checked="!testing" title="Editar peças (T)" @click="testing = false">
           <Pencil /> Editar
         </Button>
         <Button size="xs" :variant="testing ? 'default' : 'ghost'" role="radio" :aria-checked="testing" title="Abrir portas e gavetas, testar a física (T)" @click="testing = true">
           <Play /> Testar
         </Button>
-      </div>
+      </ToolBar>
 
-      <div class="bg-card/90 flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur">
+      <ToolBar>
         <template v-if="!testing">
-          <Tooltip v-for="g in gizmos" :key="g.value">
-            <TooltipTrigger as-child>
-              <Button
-                size="icon-sm"
-                :variant="gizmo === g.value ? 'selected' : 'ghost'"
-                :aria-label="g.label"
-                :aria-pressed="gizmo === g.value"
-                :class="gizmo === g.value ? '' : 'text-muted-foreground'"
-                :data-testid="`gizmo-${g.value}`"
-                @click="gizmo = g.value"
-              >
-                <component :is="g.icon" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent class="max-w-60">
-              {{ g.label }} <kbd class="ml-1 opacity-70">{{ g.shortcut }}</kbd>
+          <ToolButton v-for="g in gizmos" :key="g.value" :icon="g.icon" :label="g.label" :shortcut="g.shortcut" :pressed="gizmo === g.value" :data-testid="`gizmo-${g.value}`" @click="gizmo = g.value">
+            <template #hint>
               <span class="block opacity-80">{{ g.hint }}</span>
-            </TooltipContent>
-          </Tooltip>
+            </template>
+          </ToolButton>
           <div class="bg-border mx-0.5 h-5 w-px" />
         </template>
-        <Tooltip v-for="toggle in toggles" :key="toggle.label">
-          <TooltipTrigger as-child>
-            <Button
-              size="icon-sm"
-              :variant="toggle.model.value ? 'selected' : 'ghost'"
-              :aria-label="toggle.label"
-              :aria-pressed="toggle.model.value"
-              :class="toggle.model.value ? '' : 'text-muted-foreground'"
-              @click="toggle.model.value = !toggle.model.value"
-            >
-              <component :is="toggle.icon" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{{ toggle.label }} <kbd class="ml-1 opacity-70">{{ toggle.shortcut }}</kbd></TooltipContent>
-        </Tooltip>
+        <ToolButton v-for="toggle in toggles" :key="toggle.label" :icon="toggle.icon" :label="toggle.label" :shortcut="toggle.shortcut" :pressed="toggle.model.value" @click="toggle.model.value = !toggle.model.value" />
         <div class="bg-border mx-0.5 h-5 w-px" />
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button size="icon-sm" variant="ghost" aria-label="Enquadrar" @click="setView()">
-              <Focus />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Enquadrar <kbd class="ml-1 opacity-70">Home</kbd></TooltipContent>
-        </Tooltip>
-      </div>
+        <ToolButton :icon="Focus" label="Enquadrar" shortcut="Home" @click="setView()" />
+      </ToolBar>
     </div>
 
     <slot name="overlay" />
@@ -856,21 +802,12 @@ const toggles = computed(() => [
     </div>
 
     <div
-      v-if="resizeReadout"
+      v-if="readout"
       class="bg-card/90 pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 rounded-lg border px-3 py-1.5 text-sm shadow-sm backdrop-blur"
-      data-testid="resize-readout"
+      :data-testid="readout.id"
     >
-      <span class="text-muted-foreground">{{ resizeReadout.label }}</span>
-      <span class="ml-2 font-semibold tabular-nums">{{ formatMm(resizeReadout.value) }} mm</span>
-    </div>
-
-    <div
-      v-if="turning !== null"
-      class="bg-card/90 pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 rounded-lg border px-3 py-1.5 text-sm shadow-sm backdrop-blur"
-      data-testid="turn-readout"
-    >
-      <span class="text-muted-foreground">Giro</span>
-      <span class="ml-2 font-semibold tabular-nums">{{ turning }}°</span>
+      <span class="text-muted-foreground">{{ readout.label }}</span>
+      <span class="ml-2 font-semibold tabular-nums">{{ readout.value }}</span>
     </div>
 
     <div

@@ -9,10 +9,6 @@ use super::tenants::TenantInput;
 use crate::http::middleware::Current;
 use crate::models::Member;
 
-pub async fn show(Current(member): Current<Member>) -> Json<TenantOption> {
-    Json(member.into())
-}
-
 pub async fn update(
     Current(mut member): Current<Member>,
     Valid(input): Valid<TenantInput>,

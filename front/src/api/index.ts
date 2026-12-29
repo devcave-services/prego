@@ -62,7 +62,7 @@ const http = new ApiClient(
   { token: new LocalStorageValue('designeron:token'), tenant: new TabValue('designeron:tenant') },
 )
 
-/** Every endpoint of the Martello API, grouped by resource. */
+/** Every endpoint of the Martellus API, grouped by resource. */
 export const api = {
   http,
   auth: {

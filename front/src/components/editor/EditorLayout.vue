@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
-import { useEventListener, useStorage } from '@vueuse/core'
+import { useStorage } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { useShortcuts } from '@/composables/useShortcuts'
 
 /**
- * The body of the full-screen editors: a side panel on each side of the
- * viewport. Both can be resized by their border (never below a usable minimum)
- * and hidden; sizes and visibility are remembered per editor in this browser.
+ * The screen of the full-screen editors: the header, a side panel on each side
+ * of the viewport, and a line with totals and shortcuts at the bottom. The
+ * panels can be resized by their border (never below a usable minimum) and
+ * hidden; sizes and visibility are remembered per editor in this browser.
  */
 const props = withDefaults(defineProps<{
   /** Name the sizes are stored under. */
@@ -16,6 +19,8 @@ const props = withDefaults(defineProps<{
   leftMin?: number
   rightSize?: number
   rightMin?: number
+  /** Listed at the bottom, when there is room. */
+  shortcuts: string
 }>(), {
   leftSize: 256,
   leftMin: 208,
@@ -68,78 +73,82 @@ function reveal(side: Side) {
     toggle(side)
 }
 
-useEventListener('keydown', (event: KeyboardEvent) => {
-  if (event.ctrlKey || event.metaKey || event.altKey || (event.key !== '[' && event.key !== ']'))
-    return
-  if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable], [role="dialog"], [role="menu"], [role="listbox"]'))
-    return
-  toggle(event.key === '[' ? 'left' : 'right')
-})
+useShortcuts({ plain: { '[': () => toggle('left'), ']': () => toggle('right') } })
 
 defineExpose({ toggle, reveal, isOpen: (side: Side) => saved.value[side].open })
 </script>
 
 <template>
-  <ResizablePanelGroup :id="`editor-${id}`" direction="horizontal" class="min-h-0 flex-1">
-    <ResizablePanel
-      ref="leftPanel"
-      as="aside"
-      size-unit="px"
-      collapsible
-      :collapsed-size="0"
-      :default-size="initial.left"
-      :min-size="leftMin"
-      :max-size="MAX_PX"
-      :order="1"
-      class="min-h-0"
-      data-testid="panel-left"
-      @resize="size => onResize('left', size)"
-    >
-      <div v-show="saved.left.open" class="bg-card ring-foreground/8 flex h-full min-h-0 flex-col overflow-hidden rounded-xl ring-1 ring-inset">
-        <slot name="left" />
-      </div>
-    </ResizablePanel>
+  <TooltipProvider :delay-duration="300">
+    <div class="bg-background flex h-svh flex-col gap-2 p-2 pb-0">
+      <slot name="header" />
+      <ResizablePanelGroup :id="`editor-${id}`" direction="horizontal" class="min-h-0 flex-1">
+        <ResizablePanel
+          ref="leftPanel"
+          as="aside"
+          size-unit="px"
+          collapsible
+          :collapsed-size="0"
+          :default-size="initial.left"
+          :min-size="leftMin"
+          :max-size="MAX_PX"
+          :order="1"
+          class="min-h-0"
+          data-testid="panel-left"
+          @resize="size => onResize('left', size)"
+        >
+          <div v-show="saved.left.open" class="bg-card ring-foreground/8 flex h-full min-h-0 flex-col overflow-hidden rounded-xl ring-1 ring-inset">
+            <slot name="left" />
+          </div>
+        </ResizablePanel>
 
-    <ResizableHandle aria-label="Largura do painel esquerdo" data-testid="handle-left" @dragging="value => dragging = value" />
+        <ResizableHandle aria-label="Largura do painel esquerdo" data-testid="handle-left" @dragging="value => dragging = value" />
 
-    <ResizablePanel as="main" size-unit="px" :min-size="MAIN_MIN_PX" :order="2" class="ring-foreground/8 relative min-h-0 min-w-0 rounded-xl ring-1">
-      <div class="size-full" :class="{ 'pointer-events-none': dragging }">
-        <slot />
-      </div>
-      <button
-        v-for="(side, name) in sides"
-        :key="name"
-        type="button"
-        class="bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 absolute top-1/2 z-10 flex h-12 w-4.5 -translate-y-1/2 items-center justify-center rounded-lg border shadow-sm outline-none focus-visible:ring-2"
-        :class="name === 'left' ? 'left-1.5' : 'right-1.5'"
-        :title="`${side.label} (${name === 'left' ? '[' : ']'})`"
-        :aria-label="side.label"
-        :data-testid="`toggle-${name}`"
-        @click="toggle(name)"
-      >
-        <component :is="side.icon" class="size-3.5" />
-      </button>
-    </ResizablePanel>
+        <ResizablePanel as="main" size-unit="px" :min-size="MAIN_MIN_PX" :order="2" class="ring-foreground/8 relative min-h-0 min-w-0 rounded-xl ring-1">
+          <div class="size-full" :class="{ 'pointer-events-none': dragging }">
+            <slot />
+          </div>
+          <button
+            v-for="(side, name) in sides"
+            :key="name"
+            type="button"
+            class="bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 absolute top-1/2 z-10 flex h-12 w-4.5 -translate-y-1/2 items-center justify-center rounded-lg border shadow-sm outline-none focus-visible:ring-2"
+            :class="name === 'left' ? 'left-1.5' : 'right-1.5'"
+            :title="`${side.label} (${name === 'left' ? '[' : ']'})`"
+            :aria-label="side.label"
+            :data-testid="`toggle-${name}`"
+            @click="toggle(name)"
+          >
+            <component :is="side.icon" class="size-3.5" />
+          </button>
+        </ResizablePanel>
 
-    <ResizableHandle aria-label="Largura do painel direito" data-testid="handle-right" @dragging="value => dragging = value" />
+        <ResizableHandle aria-label="Largura do painel direito" data-testid="handle-right" @dragging="value => dragging = value" />
 
-    <ResizablePanel
-      ref="rightPanel"
-      as="aside"
-      size-unit="px"
-      collapsible
-      :collapsed-size="0"
-      :default-size="initial.right"
-      :min-size="rightMin"
-      :max-size="MAX_PX"
-      :order="3"
-      class="min-h-0"
-      data-testid="panel-right"
-      @resize="size => onResize('right', size)"
-    >
-      <div v-show="saved.right.open" class="bg-card ring-foreground/8 flex h-full min-h-0 flex-col overflow-hidden rounded-xl ring-1 ring-inset">
-        <slot name="right" />
-      </div>
-    </ResizablePanel>
-  </ResizablePanelGroup>
+        <ResizablePanel
+          ref="rightPanel"
+          as="aside"
+          size-unit="px"
+          collapsible
+          :collapsed-size="0"
+          :default-size="initial.right"
+          :min-size="rightMin"
+          :max-size="MAX_PX"
+          :order="3"
+          class="min-h-0"
+          data-testid="panel-right"
+          @resize="size => onResize('right', size)"
+        >
+          <div v-show="saved.right.open" class="bg-card ring-foreground/8 flex h-full min-h-0 flex-col overflow-hidden rounded-xl ring-1 ring-inset">
+            <slot name="right" />
+          </div>
+        </ResizablePanel>
+      </ResizablePanelGroup>
+      <footer class="text-muted-foreground -mt-1 flex h-7 shrink-0 items-center gap-4 overflow-hidden px-3 text-[11px] whitespace-nowrap tabular-nums">
+        <slot name="status" />
+        <span class="ml-auto hidden 2xl:inline">{{ shortcuts }} · [ ] painéis · Ctrl+Z desfazer · Ctrl+S salvar</span>
+      </footer>
+    </div>
+    <slot name="dialogs" />
+  </TooltipProvider>
 </template>

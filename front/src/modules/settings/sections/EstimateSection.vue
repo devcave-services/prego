@@ -58,20 +58,19 @@ const policies: Array<{ value: OversizePolicy, title: string, description: strin
       </CardHeader>
       <CardContent class="grid gap-4 sm:grid-cols-3">
         <NumberField
-          :model-value="form.waste_percentage"
+          v-model="form.waste_percentage"
           label="Perda de corte"
           suffix="%"
           :min="0"
           :max="100"
-          @update:model-value="value => form.waste_percentage = Math.min(100, Math.max(0, value ?? 0))"
         />
         <NumberField
-          :model-value="form.saw_kerf_mm"
+          v-model="form.saw_kerf_mm"
           label="Espessura da serra"
           suffix="mm"
           :min="0"
+          :max="20"
           :step="0.5"
-          @update:model-value="value => form.saw_kerf_mm = Math.min(20, Math.max(0, value ?? 0))"
         />
         <div class="grid gap-1.5">
           <Label class="text-muted-foreground text-xs">Moeda</Label>

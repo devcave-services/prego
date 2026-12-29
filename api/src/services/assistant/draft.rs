@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use laravel::str;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
@@ -11,11 +12,8 @@ use crate::models::{
 };
 use crate::services::carpentry::{Assembly, KitChoice, Order, Supplies, slide_for};
 use crate::support::geometry::{Bounds, round};
-use crate::support::rules::{Gaps, RULES};
+use crate::support::rules::{Gaps, LIMITS, MAX_MECHANISMS, MAX_PARTS, RULES};
 
-/// The most parts and mechanisms a draft may hold, as the furniture API allows.
-pub const MAX_PARTS: usize = 500;
-pub const MAX_MECHANISMS: usize = 200;
 /// Parts may not be larger than this along any axis.
 const MAX_SIZE_MM: f64 = 10_000.0;
 
@@ -76,29 +74,61 @@ impl FurnitureDraft {
     }
 }
 
-/// A new part, as the assistant describes it.
-#[derive(Clone, Debug)]
-pub struct PartSpec {
+/// A new part. Sizes and positions in mm.
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
+pub struct NewPart {
+    /// Nome, ex.: "Lateral esquerda", "Prateleira 1", "Porta 2".
     pub name: String,
-    pub role: PartRole,
+    /// Função da peça; padrão structure. structure (laterais, base, tampo, divisórias, travessas, pernas), shelf
+    /// (prateleira fixa), adjustable_shelf (prateleira sobre pinos), back (fundo), door (porta), drawer_front (frente de
+    /// gaveta) ou drawer (caixa da gaveta: laterais, traseira e fundo).
+    pub role: Option<PartRole>,
+    /// Id do material (de list_materials).
     pub material_id: i64,
-    pub size: [f64; 3],
-    pub position: [f64; 3],
-    pub rotation: PartRotation,
-    pub banded_edges: Vec<HingeEdge>,
-    pub cuts: Vec<PartCut>,
+    /// Medida em X (largura).
+    pub width_mm: f64,
+    /// Medida em Y (altura).
+    pub height_mm: f64,
+    /// Medida em Z (profundidade).
+    pub depth_mm: f64,
+    /// Canto mínimo em X.
+    pub x_mm: f64,
+    /// Canto mínimo em Y (0 = no chão).
+    pub y_mm: f64,
+    /// Canto mínimo em Z (0 = encostado na parede/fundo).
+    pub z_mm: f64,
+    /// Giro da peça em torno do próprio centro, para ângulos que não são de 90° (ex.: mão-francesa a 45°).
+    /// Vazio = alinhada aos eixos. Graus em torno dos eixos do móvel, no sentido anti-horário para quem olha da ponta do
+    /// eixo: primeiro X, depois Y, depois Z.
+    pub rotation: Option<PartRotation>,
+    /// Bordas com fita, vistas de frente (left, right, top, bottom, back, front). As medidas são as finais, já com a fita.
+    pub banded_edges: Option<Vec<HingeEdge>>,
+    /// Pontas cortadas em ângulo (ex.: quadro em meia-esquadria). Vazio = cortes retos. `end` é o lado cortado;
+    /// `long_side`, o lado vizinho que fica com o comprimento inteiro: o lado de fora do canto; `angle_deg`, os graus a
+    /// partir do corte reto: 45 para duas peças iguais num canto.
+    pub cuts: Option<Vec<PartCut>>,
 }
 
-/// Changes to one part; `None` keeps the current value.
-#[derive(Clone, Debug, Default)]
-pub struct PartPatch {
+/// Changes to one part; missing fields stay as they are.
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
+pub struct PartChange {
+    /// Uid da peça.
+    pub uid: String,
     pub name: Option<String>,
+    /// Função da peça, como em add_parts.
     pub role: Option<PartRole>,
     pub material_id: Option<i64>,
-    pub size: [Option<f64>; 3],
-    pub position: [Option<f64>; 3],
+    pub width_mm: Option<f64>,
+    pub height_mm: Option<f64>,
+    pub depth_mm: Option<f64>,
+    pub x_mm: Option<f64>,
+    pub y_mm: Option<f64>,
+    pub z_mm: Option<f64>,
+    /// Troca o giro inteiro, como em add_parts; os ângulos que faltarem viram 0.
     pub rotation: Option<PartRotation>,
+    /// Troca as bordas com fita; lista vazia tira a fita.
     pub banded_edges: Option<Vec<HingeEdge>>,
+    /// Troca os cortes em ângulo, como em add_parts; lista vazia volta aos cortes retos.
     pub cuts: Option<Vec<PartCut>>,
 }
 
@@ -140,7 +170,7 @@ pub struct InfoPatch {
 pub struct DraftError(pub String);
 
 impl DraftError {
-    fn new(message: impl Into<String>) -> Self {
+    pub fn new(message: impl Into<String>) -> Self {
         Self(message.into())
     }
 }
@@ -217,7 +247,7 @@ impl Workbench {
     }
 
     /// Adds the parts, all or none, and returns their new uids.
-    pub fn add_parts(&mut self, specs: Vec<PartSpec>) -> Result<Vec<String>, DraftError> {
+    pub fn add_parts(&mut self, specs: Vec<NewPart>) -> Result<Vec<String>, DraftError> {
         if specs.is_empty() {
             return Err(DraftError::new("Informe ao menos uma peça."));
         }
@@ -314,20 +344,21 @@ impl Workbench {
         Ok(uids)
     }
 
-    /// Applies each patch, all or none.
-    pub fn update_parts(&mut self, patches: Vec<(String, PartPatch)>) -> Result<(), DraftError> {
-        if patches.is_empty() {
+    /// Applies each change, all or none.
+    pub fn update_parts(&mut self, changes: Vec<PartChange>) -> Result<(), DraftError> {
+        if changes.is_empty() {
             return Err(DraftError::new("Informe ao menos uma alteração."));
         }
 
         let mut parts = self.draft.parts.clone();
-        for (uid, patch) in patches {
+        for change in changes {
+            let uid = change.uid.clone();
             let part = parts.iter_mut().find(|part| part.uid == uid).ok_or_else(|| {
                 DraftError::new(format!(
                     "A peça \"{uid}\" não existe. Use get_furniture para ver as peças."
                 ))
             })?;
-            self.apply_patch(part, patch)
+            self.apply_change(part, change)
                 .map_err(|error| DraftError::new(format!("Peça \"{uid}\": {error}")))?;
         }
 
@@ -455,16 +486,16 @@ impl Workbench {
         slide_for(&self.supplies.slide_lengths, depth).unwrap_or_else(|| depth.max(1.0).round())
     }
 
-    fn build_part(&mut self, spec: PartSpec) -> Result<Part, DraftError> {
+    fn build_part(&mut self, spec: NewPart) -> Result<Part, DraftError> {
         let name = required_text(&spec.name, "nome", 120)?;
         self.check_material(spec.material_id)?;
-        let size = checked(spec.size, check_size)?;
-        let position = checked(spec.position, check_position)?;
+        let size = checked([spec.width_mm, spec.height_mm, spec.depth_mm], check_size)?;
+        let position = checked([spec.x_mm, spec.y_mm, spec.z_mm], check_position)?;
 
         Ok(Part {
             uid: self.unique_uid("p"),
             name,
-            role: spec.role,
+            role: spec.role.unwrap_or_default(),
             material_id: spec.material_id,
             width_mm: size[0],
             height_mm: size[1],
@@ -472,42 +503,45 @@ impl Workbench {
             x_mm: position[0],
             y_mm: position[1],
             z_mm: position[2],
-            rotation: check_rotation(spec.rotation)?,
-            banded_edges: check_edges(spec.banded_edges)?,
-            cuts: check_cuts(spec.cuts)?,
+            rotation: check_rotation(spec.rotation.unwrap_or_default())?,
+            banded_edges: check_edges(spec.banded_edges.unwrap_or_default())?,
+            cuts: check_cuts(spec.cuts.unwrap_or_default())?,
             fasteners: Vec::new(),
             module: None,
         })
     }
 
-    fn apply_patch(&self, part: &mut Part, patch: PartPatch) -> Result<(), DraftError> {
-        if let Some(name) = patch.name {
+    fn apply_change(&self, part: &mut Part, change: PartChange) -> Result<(), DraftError> {
+        if let Some(name) = change.name {
             part.name = required_text(&name, "nome", 120)?;
         }
-        if let Some(role) = patch.role {
+        if let Some(role) = change.role {
             part.role = role;
         }
-        if let Some(material_id) = patch.material_id {
+        if let Some(material_id) = change.material_id {
             self.check_material(material_id)?;
             part.material_id = material_id;
         }
-        if let Some(rotation) = patch.rotation {
+        if let Some(rotation) = change.rotation {
             part.rotation = check_rotation(rotation)?;
         }
-        if let Some(edges) = patch.banded_edges {
+        if let Some(edges) = change.banded_edges {
             part.banded_edges = check_edges(edges)?;
         }
-        if let Some(cuts) = patch.cuts {
+        if let Some(cuts) = change.cuts {
             part.cuts = check_cuts(cuts)?;
         }
         let sizes = [&mut part.width_mm, &mut part.height_mm, &mut part.depth_mm];
-        for (target, value) in sizes.into_iter().zip(patch.size) {
+        for (target, value) in sizes
+            .into_iter()
+            .zip([change.width_mm, change.height_mm, change.depth_mm])
+        {
             if let Some(value) = value {
                 *target = check_size(value)?;
             }
         }
         let positions = [&mut part.x_mm, &mut part.y_mm, &mut part.z_mm];
-        for (target, value) in positions.into_iter().zip(patch.position) {
+        for (target, value) in positions.into_iter().zip([change.x_mm, change.y_mm, change.z_mm]) {
             if let Some(value) = value {
                 *target = check_position(value)?;
             }
@@ -618,8 +652,14 @@ fn check_cuts(cuts: Vec<PartCut>) -> Result<Vec<PartCut>, DraftError> {
     if let Some((_, problem)) = PartCut::conflict(&cuts) {
         return Err(DraftError::new(problem));
     }
-    if cuts.iter().any(|cut| !(1.0..=80.0).contains(&cut.angle_deg)) {
-        return Err(DraftError::new("O ângulo do corte deve ficar entre 1 e 80 graus."));
+    if cuts
+        .iter()
+        .any(|cut| !(LIMITS.cut_min_deg..=LIMITS.cut_max_deg).contains(&cut.angle_deg))
+    {
+        return Err(DraftError::new(format!(
+            "O ângulo do corte deve ficar entre {} e {} graus.",
+            LIMITS.cut_min_deg, LIMITS.cut_max_deg
+        )));
     }
     Ok(cuts)
 }

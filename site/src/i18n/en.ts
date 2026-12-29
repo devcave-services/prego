@@ -6,18 +6,18 @@ const money = new Intl.NumberFormat('en', { style: 'currency', currency: 'EUR' }
 
 const copy: Copy = {
   meta: {
-    home: { title: 'Martello: 3D furniture design with cut lists and costs', description: 'Design wood and steel tube furniture in 3D in your browser. Martello picks the hardware, checks that the piece will stand, works out the material and hands you the cutting plan.' },
-    features: { title: 'Martello features: design, checks, cutting plans and floor plans', description: '3D design, hardware and structural checks, costs, cutting plans, floor plans, an assistant and teamwork: everything Martello does.' },
-    plans: { title: 'Martello plans', description: 'Martello plans for people who design alone, for workshops with a team and for several companies.' },
-    contact: { title: 'Contact Martello', description: 'A question about Martello or its plans, or a problem using it? Write to us.' },
+    home: { title: 'Martellus: 3D furniture design with cut lists and costs', description: 'Design wood and steel tube furniture in 3D in your browser. Martellus picks the hardware, checks that the piece will stand, works out the material and hands you the cutting plan.' },
+    features: { title: 'Martellus features: design, checks, cutting plans and floor plans', description: '3D design, hardware and structural checks, costs, cutting plans, floor plans, an assistant and teamwork: everything Martellus does.' },
+    plans: { title: 'Martellus plans', description: 'Martellus plans for people who design alone, for workshops with a team and for several companies.' },
+    contact: { title: 'Contact Martellus', description: 'A question about Martellus or its plans, or a problem using it? Write to us.' },
   },
   /** The words of llms.txt that aren't on the pages (see src/llms.ts). */
   llms: { pages: 'Pages', features: 'Features', plans: 'Plans', questions: 'Common questions', other: 'Other languages', app: 'Application' },
   nav: { features: 'Features', plans: 'Plans', contact: 'Contact', login: 'Log in', register: 'Sign up', menu: 'Menu', language: 'Language', main: 'Main' },
-  footer: ['From the Italian', ': hammer.'],
+  footer: ['From the medieval Latin', ': hammer.'],
   hero: {
     title: 'From first sketch to last nail.',
-    text: 'Martello designs wood and steel tube furniture in 3D, picks the hardware, checks that it will stand and hands you the cutting plan.',
+    text: 'Martellus designs wood and steel tube furniture in 3D, picks the hardware, checks that it will stand and hands you the cutting plan.',
     strike: 'Swing the hammer',
   },
   chapters: {
@@ -55,7 +55,7 @@ const copy: Copy = {
     },
     place: {
       title: 'See it in the room',
-      text: 'Draw the floor plan with doors, windows and lights, and put the piece where it will go. Martello tells you if it covers the window or stops a door from opening.',
+      text: 'Draw the floor plan with doors, windows and lights, and put the piece where it will go. Martellus tells you if it covers the window or stops a door from opening.',
       figures: [],
     },
   },
@@ -77,7 +77,7 @@ const copy: Copy = {
   questions: {
     title: 'Common questions',
     list: [
-      { question: 'Do I need to install anything?', answer: 'No. Martello runs in your computer’s browser. Create an account and start designing.' },
+      { question: 'Do I need to install anything?', answer: 'No. Martellus runs in your computer’s browser. Create an account and start designing.' },
       { question: 'Is the application in English?', answer: 'Not yet. This site is, but the application itself is in Brazilian Portuguese for now.' },
       { question: 'Does it work for metalwork?', answer: 'Yes. Tube, angle, flat bar and U-channel come in as bars, with welds or bolts, angled cuts and a cutting plan for each bar.' },
       { question: 'Where do the prices come from?', answer: 'From your own list of materials. Type them in, or import them from a link, a photo, a spreadsheet or a PDF, and check them before saving.' },
@@ -96,7 +96,7 @@ const copy: Copy = {
         shot: 'The furniture editor, with ready-made parts on the left and sizes on the right.',
         list: [
           { name: 'Board, wood and metal', text: 'MDF, plywood, pine, steel tube, angle and glass in the same piece.' },
-          { name: 'Any angle', text: 'Turn a part, cut its ends at 45° or let Martello fit them to their neighbours.' },
+          { name: 'Any angle', text: 'Turn a part, cut its ends at 45° or let Martellus fit them to their neighbours.' },
           { name: 'Swap materials', text: 'From 15 to 18 mm, or from one tube to another: the parts around it adjust and the outside size stays.' },
           { name: 'Ready-made modules', text: 'Base units, wall units, tall units and drawer units, built to the size you ask for.' },
           { name: 'Textures to scale', text: 'Twenty textures, or a photo of your own board, with the grain running the right way.' },
@@ -153,7 +153,7 @@ const copy: Copy = {
   },
   plans: {
     title: 'A plan for every workshop',
-    text: 'They all include the whole of Martello. What changes is how many people and companies use it.',
+    text: 'They all include the whole of Martellus. What changes is how many people and companies use it.',
     onRequest: 'Price on request',
     ask: 'Ask about this plan',
     list: {
@@ -172,7 +172,7 @@ const copy: Copy = {
     name: 'Name',
     email: 'Email',
     topic: 'Subject',
-    topics: { question: 'A question about Martello', plans: 'Plans', problem: 'A problem using it', other: 'Something else' },
+    topics: { question: 'A question about Martellus', plans: 'Plans', problem: 'A problem using it', other: 'Something else' },
     message: 'Message',
     send: 'Send message',
     sending: 'Sending…',

@@ -2,14 +2,14 @@
 import type { Material, MaterialTexture, TexturePreset } from '@/types'
 import { ImagePlus, Loader2, X } from '@lucide/vue'
 import { computed, ref } from 'vue'
-import { toast } from 'vue-sonner'
-import { api, ApiError } from '@/api'
+import { api } from '@/api'
 import NumberField from '@/components/NumberField.vue'
 import TexturePicker from '@/components/TexturePicker.vue'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
+import { useAttempt } from '@/composables/useAttempt'
 import { blankTexture, isTextured, presetOf, textureWidth } from '@/domain/material'
 import { averageColor, shrinkImage } from '@/lib/images'
 import { surfaceThumb } from '@/three/surfaces'
@@ -30,7 +30,7 @@ const DEFAULT_IMAGE_WIDTH_MM = 600
 
 const preview = computed(() => materialPreview(props.sample))
 const textured = computed(() => isTextured(texture.value))
-const uploading = ref(false)
+const { busy: uploading, attempt } = useAttempt()
 const fileInput = ref<HTMLInputElement | null>(null)
 
 /** Without an image or a shine there's nothing to keep. */
@@ -62,18 +62,11 @@ async function upload(event: Event) {
   if (!file)
     return
 
-  uploading.value = true
-  try {
+  await attempt('Não foi possível enviar a imagem.', async () => {
     const image = await api.textures.upload(await shrinkImage(file, MAX_IMAGE_PX))
     patch({ image, preset: null, width_mm: texture.value?.width_mm ?? DEFAULT_IMAGE_WIDTH_MM })
     color.value = await averageColor(file) ?? color.value
-  }
-  catch (error) {
-    toast.error('Não foi possível enviar a imagem.', { description: ApiError.from(error).describe() })
-  }
-  finally {
-    uploading.value = false
-  }
+  })
 }
 </script>
 

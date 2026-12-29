@@ -7,7 +7,7 @@ import type { ModuleDetails } from '@/domain/modules'
 import type { PartTemplateEntry, PartTemplateInput } from '@/types'
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
-import { ApiError } from '@/api'
+import { useAttempt } from '@/composables/useAttempt'
 import { moduleFrom, SECTION_MOUNTING, sectionOf } from '@/domain/modules'
 import { blankPiece, placementFor, slotFor } from '@/domain/pieces'
 import { useFurnitureModulesStore, useMaterialsStore, usePartTemplatesStore } from '@/stores'
@@ -25,8 +25,9 @@ export class CatalogActions {
   readonly editedPiece = ref<PartTemplateEntry | null>(null)
   readonly pieceDraft = ref<PartTemplateInput>(blankPiece())
   readonly managerOpen = ref(false)
-  readonly saving = ref(false)
 
+  private readonly request = useAttempt()
+  readonly saving = this.request.busy
   private readonly doc: Ref<FurnitureDocument>
   private readonly selection: DesignSelection
   private readonly analysis: DesignAnalysis
@@ -61,7 +62,7 @@ export class CatalogActions {
     const input = this.doc.value.toModule(uids ?? undefined)
     const mounting = uids ? SECTION_MOUNTING[details.section] : input.mounting
 
-    await this.keep('Não foi possível salvar o módulo.', async () => {
+    await this.request.attempt('Não foi possível salvar o módulo.', async () => {
       const saved = await this.modules.create(moduleFrom({ ...input, mounting }, details))
       this.moduleOpen.value = false
       toast.success(`Módulo "${saved.name}" criado.`, { description: 'Ele já aparece na aba Módulos, para usar em qualquer móvel.' })
@@ -104,10 +105,11 @@ export class CatalogActions {
   async savePiece(input: PartTemplateInput, addNow: boolean): Promise<void> {
     const edited = this.editedPiece.value
     let saved: PartTemplateEntry | undefined
-    await this.keep('Não foi possível salvar a peça.', async () => {
+    await this.request.attempt('Não foi possível salvar a peça.', async () => {
       saved = edited ? await this.pieces.update(edited.id, input) : await this.pieces.create(input)
       this.pieceOpen.value = false
-      toast.success(edited ? `"${saved.name}" atualizada.` : `"${saved.name}" está na aba Peças.`)
+
+      return edited ? `"${saved.name}" atualizada.` : `"${saved.name}" está na aba Peças.`
     })
 
     if (saved && addNow)
@@ -116,9 +118,10 @@ export class CatalogActions {
 
   /** A changed one goes back to the original; one of the tenant's goes away. */
   async removePiece(piece: PartTemplateEntry): Promise<void> {
-    await this.keep('Não foi possível remover a peça.', async () => {
+    await this.request.attempt('Não foi possível remover a peça.', async () => {
       await this.pieces.remove(piece.id)
-      toast.success(piece.origin === 'customized' ? `"${piece.name}" voltou a ser a original.` : `"${piece.name}" excluída.`)
+
+      return piece.origin === 'customized' ? `"${piece.name}" voltou a ser a original.` : `"${piece.name}" excluída.`
     })
   }
 
@@ -126,18 +129,5 @@ export class CatalogActions {
     this.pieceDraft.value = draft
     this.editedPiece.value = edited
     this.pieceOpen.value = true
-  }
-
-  private async keep(failure: string, action: () => Promise<void>): Promise<void> {
-    this.saving.value = true
-    try {
-      await action()
-    }
-    catch (error) {
-      toast.error(failure, { description: ApiError.from(error).describe() })
-    }
-    finally {
-      this.saving.value = false
-    }
   }
 }

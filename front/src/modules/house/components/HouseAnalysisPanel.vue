@@ -1,20 +1,13 @@
 <script setup lang="ts">
-import type { FloorPlan, HouseAnalysis, HouseIssue } from '@/domain/house'
+import type { HouseIssue } from '@/domain/house'
 import { computed } from 'vue'
 import AnalysisStatus from '@/components/editor/AnalysisStatus.vue'
 import IssueCard from '@/components/editor/IssueCard.vue'
 import { openingKindLabels } from '@/lib/format'
+import { useHouseSession } from '@/modules/house/editor/HouseSession'
 
 /** Every constraint the floor plan breaks, with links to the furniture, room or opening involved. */
-const props = defineProps<{
-  analysis: HouseAnalysis
-  plan: FloorPlan
-}>()
-
-const emit = defineEmits<{
-  selectPlacement: [uid: string]
-  selectOpening: [uid: string, roomUid: string]
-}>()
+const { plan, selection, report: { analysis } } = useHouseSession()
 
 const statusTexts = {
   error: { title: '{n} problema(s) na planta', text: 'Móveis atravessando paredes, batendo em outros ou fora dos cômodos.' },
@@ -22,20 +15,20 @@ const statusTexts = {
   ok: { title: 'Tudo no lugar', text: 'Móveis dentro dos cômodos, apoiados, sem bater em nada e com espaço para abrir.' },
 }
 
-const visible = computed(() => props.analysis.issues.filter(i => i.level !== 'info'))
+const visible = computed(() => analysis.value.issues.filter(i => i.level !== 'info'))
 
 function placementsOf(issue: HouseIssue) {
-  return issue.placement_uids.map(uid => ({ uid, name: props.plan.find(uid)?.name ?? uid }))
+  return issue.placement_uids.map(uid => ({ uid, name: plan.value.find(uid)?.name ?? uid }))
 }
 
 function openingOf(issue: HouseIssue) {
   if (!issue.opening_uid)
     return null
 
-  for (const room of props.plan.rooms) {
+  for (const room of plan.value.rooms) {
     const opening = room.openings.find(o => o.uid === issue.opening_uid)
     if (opening)
-      return { uid: opening.uid, roomUid: room.uid, label: `${openingKindLabels[opening.kind]} · ${room.name}` }
+      return { target: { kind: 'opening', uid: opening.uid, roomUid: room.uid } as const, label: `${openingKindLabels[opening.kind]} · ${room.name}` }
   }
 
   return null
@@ -60,7 +53,7 @@ function openingOf(issue: HouseIssue) {
           :key="p.uid"
           type="button"
           class="bg-card hover:bg-muted rounded-md border px-2 py-0.5 text-[11px]"
-          @click="emit('selectPlacement', p.uid)"
+          @click="selection.select({ kind: 'placement', uid: p.uid })"
         >
           {{ p.name }}
         </button>
@@ -68,7 +61,7 @@ function openingOf(issue: HouseIssue) {
           v-if="openingOf(issue)"
           type="button"
           class="bg-card hover:bg-muted rounded-md border border-dashed px-2 py-0.5 text-[11px]"
-          @click="emit('selectOpening', openingOf(issue)!.uid, openingOf(issue)!.roomUid)"
+          @click="selection.select(openingOf(issue)!.target)"
         >
           {{ openingOf(issue)!.label }}
         </button>

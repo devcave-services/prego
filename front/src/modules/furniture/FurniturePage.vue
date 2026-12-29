@@ -3,8 +3,6 @@ import { Armchair, Bot, Plus, Sparkles } from '@lucide/vue'
 import type { Furniture, FurnitureInput } from '@/types'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { toast } from 'vue-sonner'
-import { ApiError } from '@/api'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadGate from '@/components/LoadGate.vue'
@@ -13,6 +11,7 @@ import AssistantRequestDialog from '@/modules/furniture/components/AssistantRequ
 import FurnitureCard from '@/modules/furniture/components/FurnitureCard.vue'
 import GenerateFurnitureDialog from '@/modules/furniture/components/GenerateFurnitureDialog.vue'
 import { Button } from '@/components/ui/button'
+import { useAttempt } from '@/composables/useAttempt'
 import { useLoader } from '@/composables/useLoader'
 import { blankFurniture, FurnitureDocument, toFurnitureInput } from '@/domain/furniture'
 import { useFurnitureModulesStore, useFurnitureStore, useHousesStore, useMaterialsStore, useSceneModelsStore } from '@/stores'
@@ -25,7 +24,7 @@ const loader = useLoader(furniture.load, houses.load, materials.load, useFurnitu
 
 const generateOpen = ref(false)
 const assistantOpen = ref(false)
-const creatingWithAssistant = ref(false)
+const { busy, attempt } = useAttempt()
 
 function openDraft(draft: FurnitureInput) {
   furniture.draft = draft
@@ -37,30 +36,21 @@ function createBlank() {
 }
 
 /** Saves an empty furniture for the chat to live on, then opens the designer with the assistant working on the request. */
-async function createWithAssistant(request: string) {
-  creatingWithAssistant.value = true
-  try {
+function createWithAssistant(request: string) {
+  void attempt('Não foi possível criar o móvel.', async () => {
     const created = await furniture.create(new FurnitureDocument(blankFurniture()).toInput())
     furniture.assistantRequest = request
     assistantOpen.value = false
     await router.push({ path: `/moveis/${created.id}`, query: { assistente: '1' } })
-  }
-  catch (error) {
-    toast.error('Não foi possível criar o móvel.', { description: ApiError.from(error).describe() })
-  }
-  finally {
-    creatingWithAssistant.value = false
-  }
+  })
 }
 
-async function duplicate(item: Furniture) {
-  try {
+function duplicate(item: Furniture) {
+  void attempt('Não foi possível duplicar.', async () => {
     const copy = await furniture.create({ ...toFurnitureInput(item), name: `${item.name} (cópia)` })
-    toast.success(`${copy.name} criado.`)
-  }
-  catch (error) {
-    toast.error('Não foi possível duplicar.', { description: ApiError.from(error).describe() })
-  }
+
+    return `${copy.name} criado.`
+  })
 }
 
 const deleting = ref<Furniture | null>(null)
@@ -78,14 +68,12 @@ async function confirmDelete() {
   if (!item || placedIn.value.length)
     return
 
-  try {
+  await attempt('Não foi possível excluir.', async () => {
     await furniture.remove(item.id)
-    toast.success(`${item.name} excluído.`)
     deleting.value = null
-  }
-  catch (error) {
-    toast.error('Não foi possível excluir.', { description: ApiError.from(error).describe() })
-  }
+
+    return `${item.name} excluído.`
+  })
 }
 </script>
 
@@ -126,7 +114,7 @@ async function confirmDelete() {
     </LoadGate>
 
     <GenerateFurnitureDialog v-model:open="generateOpen" @generate="openDraft" />
-    <AssistantRequestDialog v-model:open="assistantOpen" :creating="creatingWithAssistant" @create="createWithAssistant" />
+    <AssistantRequestDialog v-model:open="assistantOpen" :creating="busy" @create="createWithAssistant" />
 
     <ConfirmDialog
       v-model:open="deleteOpen"

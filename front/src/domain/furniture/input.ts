@@ -1,14 +1,7 @@
-import type { FasteningSettings, FurnitureInput } from '@/types'
+import type { FurnitureInput } from '@/types'
 import { NO_ROTATION } from '@/engine/rotation'
 import { settled } from './geometry'
-
-export const DEFAULT_FASTENING: FasteningSettings = {
-  wood_method: 'screws',
-  metal_method: 'weld',
-  screw_spacing_mm: 150,
-  edge_distance_mm: 40,
-  nail_spacing_mm: 100,
-}
+import { DEFAULT_FASTENING } from '@/engine/rules'
 
 /** An empty furniture, for "Novo móvel". */
 export function blankFurniture(): FurnitureInput {

@@ -6,7 +6,7 @@ use schemars::JsonSchema;
 
 use super::ensure_shared;
 use crate::http::handlers::recipes;
-use crate::http::handlers::room_types::only_known_rooms;
+use crate::http::handlers::references::only_known_rooms;
 use crate::http::middleware::Current;
 use crate::models::{Entry, FurnitureModule, LoadProfile, Member, ModuleSection, Mounting, Origin, new_key};
 use crate::services::carpentry::{BuiltModule, Recipe, Supplies};
@@ -42,9 +42,8 @@ pub struct SharedModuleInput {
 }
 
 impl SharedModuleInput {
-    #[expect(clippy::unused_async, reason = "rules hooks are async")]
     async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
-        Ok(only_known_rooms(rules, None, self.rooms.len()))
+        only_known_rooms(rules, None, &self.rooms).await
     }
 
     fn check(&self, supplies: &Supplies) -> laravel::Result<()> {

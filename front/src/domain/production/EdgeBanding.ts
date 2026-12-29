@@ -1,9 +1,12 @@
 import type { CutSize } from '@/lib/parts'
+import type { Box } from '@/engine/types'
 import type { FurniturePart, HingeEdge, Material } from '@/types'
 import { MaterialSpec } from '@/domain/material'
 import { edgeAxis, hingeEdges } from '@/engine/doors'
-import { AXES, extent, ownBox, planeAxes, thicknessAxis } from '@/engine/geometry'
+import { AXES, extent, planeAxes, SIZE, thicknessAxis } from '@/engine/geometry'
 import { cutSize } from '@/lib/parts'
+
+type PartSize = Pick<FurniturePart, 'width_mm' | 'height_mm' | 'depth_mm'>
 
 const ALL_EDGES: HingeEdge[] = ['left', 'right', 'bottom', 'top', 'back', 'front']
 
@@ -13,14 +16,15 @@ const ALL_EDGES: HingeEdge[] = ['left', 'right', 'bottom', 'top', 'back', 'front
  * the tape on each banded edge.
  */
 export class EdgeBanding {
-  readonly part: FurniturePart
+  /** Its sizes alone: moving a part changes nothing in how it's cut. */
+  private readonly size: PartSize
   /** Thickness of the tape this material gets; 0 when none is registered. */
   readonly thickness: number
   readonly edges: HingeEdge[]
 
   constructor(part: FurniturePart, material: Material | undefined) {
     const usable = EdgeBanding.accepts(material) ? EdgeBanding.edgesOf(part) : []
-    this.part = part
+    this.size = { width_mm: part.width_mm, height_mm: part.height_mm, depth_mm: part.depth_mm }
     this.thickness = material?.edge_band_mm ?? 0
     this.edges = usable.filter(edge => part.banded_edges?.includes(edge))
   }
@@ -32,8 +36,8 @@ export class EdgeBanding {
   }
 
   /** The four edges around the part's face. */
-  static edgesOf(part: FurniturePart): HingeEdge[] {
-    return hingeEdges(ownBox(part))
+  static edgesOf(part: PartSize): HingeEdge[] {
+    return hingeEdges(boxOf(part))
   }
 
   /** Where tape usually goes: all around doors and drawer fronts, along the front of the rest. */
@@ -50,17 +54,11 @@ export class EdgeBanding {
     return edges.filter(edge => edge === 'front')
   }
 
-  /** Copies of the parts with the usual tape, for new furniture and new parts. */
-  static applySuggested(parts: FurniturePart[], materials: Material[]): FurniturePart[] {
-    const byId = new Map(materials.map(m => [m.id, m]))
-    return parts.map(part => ({ ...part, banded_edges: EdgeBanding.suggested(part, byId.get(part.material_id)) }))
-  }
-
   /** The size to cut the panel to, before the tape goes on. */
   get cut(): CutSize {
-    const size = { ...this.part }
+    const size = { ...this.size }
     for (const edge of this.edges) {
-      const field = (['width_mm', 'height_mm', 'depth_mm'] as const)[edgeAxis(edge).axis]
+      const field = SIZE[edgeAxis(edge).axis]
       size[field] = Math.max(1, round(size[field] - this.thickness))
     }
 
@@ -69,7 +67,7 @@ export class EdgeBanding {
 
   /** Metres of tape on this part, before any waste. */
   get metres(): number {
-    const box = ownBox(this.part)
+    const box = boxOf(this.size)
     const thin = thicknessAxis(box)
 
     return this.edges.reduce((sum, edge) => {
@@ -80,7 +78,7 @@ export class EdgeBanding {
 
   /** "2C 1L": taped edges along the length (C) and the width (L), as cutting services write it. */
   get code(): string {
-    const box = ownBox(this.part)
+    const box = boxOf(this.size)
     const [u, v] = planeAxes(thicknessAxis(box))
     const longest = extent(box, u) >= extent(box, v) ? u : v
     const onLength = this.edges.filter(edge => edgeAxis(edge).axis !== longest).length
@@ -104,6 +102,10 @@ export function turnedEdges(edges: HingeEdge[] | undefined, matrix: readonly num
     const turned = Math.round(matrix[row * 3 + axis]!) * side
     return ALL_EDGES.find(e => edgeAxis(e).axis === row && edgeAxis(e).side === turned)!
   })
+}
+
+function boxOf({ width_mm, height_mm, depth_mm }: PartSize): Box {
+  return { min: [0, 0, 0], max: [width_mm, height_mm, depth_mm] }
 }
 
 function round(value: number): number {

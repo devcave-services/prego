@@ -1,4 +1,2 @@
-import showcase from '../scene/showcase.json'
-
-/** What the application worked out for the sideboard of the home page. */
-export const { totals } = showcase
+/** What the application worked out for the sideboard: apart from its parts, which only the 3D scene needs. */
+export { default as totals } from '../scene/totals.json'

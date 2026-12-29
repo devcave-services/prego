@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ModuleDetails } from '@/domain/modules'
 import type { BuiltModule, LoadProfile, Mounting, Recipe, SharedModuleInput } from '@/types'
-import { ref, shallowRef } from 'vue'
+import { ref } from 'vue'
 import { api } from '@/api'
 import ModuleDetailsFields from '@/components/catalog/ModuleDetailsFields.vue'
 import IconToggleGroup from '@/components/editor/IconToggleGroup.vue'
@@ -14,16 +14,16 @@ import { useModuleShape } from '@/composables/useModuleShape'
 import { SECTION_MOUNTING } from '@/domain/modules'
 import { formatDims, moduleSectionLabels } from '@/lib/format'
 import { LOAD_PROFILE_OPTIONS, MOUNTING_OPTIONS } from '@/lib/options'
-import { SharedRecords } from '@/modules/admin/SharedRecords'
+import { byPosition, SharedRecords } from '@/modules/admin/SharedRecords'
 import { useFurnitureModulesStore, useMaterialsStore } from '@/stores'
 import EditorDialog from './EditorDialog.vue'
 import RecipeEditor from './RecipeEditor.vue'
 import SharedList from './SharedList.vue'
 
 /** The ready-made modules, each one a recipe that every company builds in its own materials. */
-const records = new SharedRecords<BuiltModule, SharedModuleInput>(api.shared.furnitureModules, useFurnitureModulesStore().expire, (a, b) => a.position - b.position || a.name.localeCompare(b.name, 'pt-BR'))
+const records = new SharedRecords<BuiltModule, SharedModuleInput>(api.shared.furnitureModules, blank, useFurnitureModulesStore().expire, byPosition)
 const loader = useLoader(records.load.bind(records), useMaterialsStore().load)
-const { items, busy } = records
+const { items, busy, open, editing, draft } = records
 const shapeOf = useModuleShape()
 
 const SIZES = [
@@ -34,19 +34,15 @@ const SIZES = [
 
 const BOX: Recipe = { steps: [{ kind: 'cabinet', top: 'panel', columns: [{ rows: [{ front: 'open' }] }] }] }
 
-const open = ref(false)
 const validRecipe = ref(true)
-/** Null while it's a new one. */
-const editing = shallowRef<BuiltModule | null>(null)
-const draft = ref<SharedModuleInput>(blank())
 
-function blank(): SharedModuleInput {
+function blank(modules: BuiltModule[]): SharedModuleInput {
   return {
     name: '',
     description: null,
     section: 'base',
     rooms: [],
-    position: Math.max(0, ...items.value.map(m => m.position)) + 10,
+    position: Math.max(0, ...modules.map(m => m.position)) + 10,
     width_mm: 600,
     height_mm: 700,
     depth_mm: 560,
@@ -62,21 +58,14 @@ function inputOf(module: BuiltModule): SharedModuleInput {
   return { name, description, section, rooms: [...rooms], position, width_mm, height_mm, depth_mm, mounting, load_profile, recipe: recipe ?? BOX }
 }
 
-function edit(module: BuiltModule | null, input: SharedModuleInput) {
-  editing.value = module
-  draft.value = input
+function edit(module: BuiltModule | null, input?: SharedModuleInput) {
   validRecipe.value = true
-  open.value = true
+  records.edit(module, input)
 }
 
 function setDetails(details: ModuleDetails) {
   const mounting = details.section === draft.value.section ? draft.value.mounting : SECTION_MOUNTING[details.section]
   draft.value = { ...draft.value, ...details, mounting }
-}
-
-async function save() {
-  if (await records.save(editing.value, { ...draft.value, name: draft.value.name.trim() }))
-    open.value = false
 }
 </script>
 
@@ -88,7 +77,7 @@ async function save() {
       :detail-of="module => `${moduleSectionLabels[module.section]} · ${formatDims(module.width_mm, module.height_mm, module.depth_mm)}`"
       add-label="Novo módulo"
       :busy="busy"
-      @add="edit(null, blank())"
+      @add="edit(null)"
       @edit="module => edit(module, inputOf(module))"
       @copy="module => edit(null, { ...inputOf(module), name: `${module.name} (cópia)` })"
       @remove="module => records.discard(module)"
@@ -102,12 +91,12 @@ async function save() {
       v-model:open="open"
       :title="editing ? `Editar ${editing.name}` : 'Novo módulo compartilhado'"
       :can-save="validRecipe && !busy && draft.name.trim() !== ''"
-      @save="save"
+      @save="records.save({ ...draft, name: draft.name.trim() })"
     >
       <ModuleDetailsFields :model-value="draft" @update:model-value="setDetails" />
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <NumberField v-for="size in SIZES" :key="size.key" :model-value="draft[size.key]" :label="size.label" suffix="mm" :min="1" :max="20000" @update:model-value="value => draft = { ...draft, [size.key]: value ?? 1 }" />
-        <NumberField :model-value="draft.position" label="Ordem na lista" @update:model-value="value => draft = { ...draft, position: Math.round(value ?? 0) }" />
+        <NumberField v-for="size in SIZES" :key="size.key" v-model="draft[size.key]" :label="size.label" suffix="mm" :min="1" :max="20000" />
+        <NumberField v-model="draft.position" label="Ordem na lista" :decimals="0" />
       </div>
       <div class="grid gap-3 sm:grid-cols-2">
         <div class="grid gap-1.5">

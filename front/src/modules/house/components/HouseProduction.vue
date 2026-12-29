@@ -1,39 +1,34 @@
 <script setup lang="ts">
-import type { FloorPlan } from '@/domain/house'
 import type { BatchItem } from '@/domain/production'
-import type { Furniture, Material, Settings } from '@/types'
 import { computed, ref } from 'vue'
 import ProductionDialog from '@/components/production/ProductionDialog.vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ProductionBatch } from '@/domain/production'
+import { useHouseSession } from '@/modules/house/editor/HouseSession'
+import { useFurnitureStore, useMaterialsStore, useSettingsStore } from '@/stores'
 
 /**
  * BOM and cut plan of the furniture placed in a house: everything together, or
- * only what is ticked in the list. Mounted while open, starting from `initial`.
+ * only what is ticked in the list. Mounted while open, starting from what was asked for.
  */
-const props = defineProps<{
-  name: string
-  plan: FloorPlan
-  furniture: Map<number, Furniture>
-  materials: Material[]
-  settings: Settings
-  /** Placements ticked at first; null for all. */
-  initial: string[] | null
-}>()
-
 const open = defineModel<boolean>('open', { required: true })
+
+const { draft, plan, productionOf } = useHouseSession()
+const catalog = useFurnitureStore()
+const materials = useMaterialsStore()
+const settings = useSettingsStore()
 
 interface Row extends BatchItem { room: string }
 
-const rows = computed<Row[]>(() => props.plan.placed.flatMap((item) => {
-  const furniture = props.furniture.get(item.placement.furniture_id)
-  return furniture ? [{ uid: item.uid, furniture, room: props.plan.roomOf(item)?.name ?? 'Fora dos cômodos' }] : []
+const rows = computed<Row[]>(() => plan.value.placed.flatMap((item) => {
+  const furniture = catalog.byId.get(item.placement.furniture_id)
+  return furniture ? [{ uid: item.uid, furniture, room: plan.value.roomOf(item)?.name ?? 'Fora dos cômodos' }] : []
 }))
 const groups = computed(() => [...new Set(rows.value.map(row => row.room))].map(room => ({ room, items: rows.value.filter(row => row.room === room) })))
 
-const chosen = ref(new Set(props.initial ?? rows.value.map(row => row.uid)))
-const batch = computed(() => new ProductionBatch(rows.value.filter(row => chosen.value.has(row.uid)), props.materials, props.settings))
+const chosen = ref(new Set(productionOf.value ?? rows.value.map(row => row.uid)))
+const batch = computed(() => new ProductionBatch(rows.value.filter(row => chosen.value.has(row.uid)), materials.items, settings.settings))
 
 function choose(items: Row[], on: boolean) {
   const next = new Set(chosen.value)
@@ -46,7 +41,7 @@ const someOf = (items: Row[]) => items.some(({ uid }) => chosen.value.has(uid))
 </script>
 
 <template>
-  <ProductionDialog v-model:open="open" :bom="batch.bom" :name="name" :furniture="batch.furniture" :currency="settings.currency">
+  <ProductionDialog v-model:open="open" :bom="batch.bom" :name="draft.name" :furniture="batch.furniture">
     <template #aside>
       <aside class="flex w-60 shrink-0 flex-col border-r" data-testid="production-furniture">
         <div class="flex items-center justify-between gap-2 border-b px-3 py-2">

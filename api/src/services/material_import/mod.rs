@@ -12,9 +12,8 @@ use std::sync::Arc;
 use futures_util::{StreamExt, stream};
 use laravel::config::Section;
 use laravel::container::singleton;
-use laravel::http::sse::{Event, Sender};
-use laravel::prelude::*;
-use serde_json::{Value, json};
+use laravel::http::sse::Sender;
+use serde_json::json;
 use strands::models::Model;
 use strands::types::{ContentBlock, ImageBlock, ImageFormat, ImageSource, ToolResultStatus};
 use strands::{Agent, AgentStreamEvent};
@@ -26,7 +25,7 @@ use self::pages::{PageError, PageReader, PageRequests};
 use self::text::Rows;
 use self::tools::ImportTools;
 use crate::config::services::Mistral;
-use crate::services::mistral;
+use crate::services::mistral::{self, send, send_error, setup_error};
 
 const MAX_PAGE_CHARS: usize = 60_000;
 /// Pasted text and documents are read in pieces this long, so a long catalogue isn't answered only in part.
@@ -91,10 +90,9 @@ impl MaterialImporter {
     /// couldn't be read (the others go on) and finally `done`.
     pub async fn import(&self, sources: Vec<Source>, currency: &str, sender: &Sender) -> laravel::Result<()> {
         let Some(model) = &self.model else {
-            return send(
+            return send_error(
                 sender,
-                "error",
-                json!({ "message": "A importação não está configurada: defina MISTRAL_API_KEY na API." }),
+                "A importação não está configurada: defina MISTRAL_API_KEY na API.",
             )
             .await;
         };
@@ -152,10 +150,10 @@ impl MaterialImporter {
             .model(model)
             .system_prompt(system_prompt(currency))
             .tools(tools.tools())
-            .retry_strategy(mistral::retry_strategy(self.attempts).map_err(agent_error)?)
+            .retry_strategy(mistral::retry_strategy(self.attempts).map_err(setup_error)?)
             .printer(false)
             .build()
-            .map_err(agent_error)?;
+            .map_err(setup_error)?;
 
         let mut failure = None;
         let mut events = agent.stream(reading.blocks);
@@ -430,12 +428,4 @@ fn host_of(link: &str) -> String {
         .ok()
         .and_then(|url| url.host_str().map(ToOwned::to_owned))
         .unwrap_or_else(|| "o link".to_owned())
-}
-
-async fn send(sender: &Sender, name: &str, data: Value) -> laravel::Result<()> {
-    sender.send(Event::new(name, Json(data))).await
-}
-
-fn agent_error(error: strands::Error) -> laravel::Error {
-    laravel::abort_with(500, format!("Importação: {error}"))
 }

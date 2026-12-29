@@ -4,6 +4,7 @@ import { DRAWER_ROLES } from '@/engine/context'
 import { partBox } from '@/engine/geometry'
 import { isTilted } from '@/engine/rotation'
 import { dot, PartSolid } from '@/engine/solid'
+import { round } from '@/lib/numbers'
 
 /**
  * Line drawings of pieces and modules, for the icons of the palette: the front
@@ -151,10 +152,6 @@ function covers(a: ShapeBox, b: ShapeBox): boolean {
   const beyond = (one: ShapeBox, other: ShapeBox) => [0, 1, 2].some(axis => one.at[axis]! >= other.at[axis]! + other.size[axis]! - TOUCH_MM)
 
   return beyond(a, b) && !beyond(b, a)
-}
-
-function round(value: number): number {
-  return Math.round(value * 10) / 10
 }
 
 /** Glass in the made-up materials the API sketches with. */

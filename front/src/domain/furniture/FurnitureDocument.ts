@@ -11,6 +11,7 @@ import { MaterialRefit } from './MaterialRefit'
 import { MiterJoin } from './MiterJoin'
 import { MaterialSpec } from '@/domain/material'
 import { uid as newUid } from '@/lib/format'
+import { round } from '@/lib/numbers'
 
 /** What can be set on one joint; `null` means "let the designer decide". */
 export type OverridePatch = Partial<Omit<JointOverride, 'key'>>
@@ -24,7 +25,6 @@ export interface PartsClip {
 /** What a module brings into a furniture; one just built only has parts, mechanisms and sometimes joints. */
 export type ModuleParts = PartsClip & Partial<Pick<FurnitureInput, 'joint_overrides' | 'accessories' | 'decorations'>>
 
-const SIZES = ['width_mm', 'height_mm', 'depth_mm'] as const
 const EMPTY_OVERRIDE: Omit<JointOverride, 'key'> = { method: null, count: null, diameter_mm: null, length_mm: null }
 
 /**
@@ -82,11 +82,8 @@ export class FurnitureDocument {
   }
 
   /** Gives several parts the same size along one axis, skipping those whose material fixes it (a sheet's thickness). */
-  resizeParts(uids: Iterable<string>, axis: PartAxis, size: number, materials: Map<number, Material>, from: FurniturePart[] = []): void {
-    for (const current of this.partsOf(uids)) {
-      // While a size is typed ("8", "80", "800"), fasteners are placed from where they started...
-      const start = from.find(p => p.uid === current.uid)
-      const part = start ? { ...current, fasteners: start.fasteners, [SIZES[axis]]: start[SIZES[axis]] } : current
+  resizeParts(uids: Iterable<string>, axis: PartAxis, size: number, materials: Map<number, Material>): void {
+    for (const part of this.partsOf(uids)) {
       if (stretchableAxes(part, MaterialSpec.of(materials.get(part.material_id))).includes(axis))
         this.replacePart(withFaceAt(part, axis, 1, faceCoordinate(part, axis, -1) + size))
     }
@@ -393,8 +390,4 @@ function recast(mechanisms: Mechanism[], copies: Map<string, FurniturePart>): Me
     // A copied door hung on a side that wasn't copied finds the side it now stands by...
     anchor_uid: m.anchor_uid ? copies.get(m.anchor_uid)?.uid ?? null : null,
   }))
-}
-
-function round(value: number): number {
-  return Math.round(value * 10) / 10
 }

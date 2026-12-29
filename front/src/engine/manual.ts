@@ -4,11 +4,12 @@ import type { AnalysisSettings } from './settings'
 import type { AnalysisInput, FastenerLine, FastenerMarker, Joint, Level, Vec3 } from './types'
 import type { MaterialSpec } from '@/domain/material'
 import type { FurniturePart, Material, PartFastener } from '@/types'
+import { formatNumber } from '@/lib/format'
 import { faceAxes, fastenerDirection, fastenerPoint, jointKey } from '@/domain/furniture'
-import { createContext, fmt, isMoving } from './context'
+import { createContext, isMoving } from './context'
 import { extent, ownBox, thickness, thicknessAxis } from './geometry'
-import { boltLine, dowelLine, nailLine, nutLine, rivetLine, screwLine, selfDrillingLine, weldLine } from './joints/hardwareLines'
-import { joint } from './joints/JointSite'
+import { boltLine, dowelDiameter, dowelLine, nailLine, nutLine, rivetLine, screwLine, selfDrillingLine, sumLines, weldLine } from './joints/hardwareLines'
+import { joint, worstLevel } from './joints/JointSite'
 import { ownDirection, toOwnFrame } from './rotation'
 import { along, dot, PartSolid } from './solid'
 
@@ -125,7 +126,7 @@ export class FixingDesigner {
     }
     else if (held.length < 2) {
       warn('Fixação sem par', second
-        ? `Com ${fmt(length)} mm não chega em "${second.part.name}": precisa de mais de ${fmt(second.enter - first.enter)} mm.`
+        ? `Com ${formatNumber(length)} mm não chega em "${second.part.name}": precisa de mais de ${formatNumber(second.enter - first.enter)} mm.`
         : `Só atravessa "${host.name}": não há outra peça atrás deste ponto.`)
     }
     else {
@@ -142,29 +143,29 @@ export class FixingDesigner {
       const grip = end - first!.enter
       if (fastener.kind === 'bolt') {
         if (length < grip + diameter)
-          warn('Parafuso curto', `M${fmt(diameter)} × ${fmt(length)} é curto para ${fmt(grip)} mm de aperto: falta rosca para a porca.`)
+          warn('Parafuso curto', `M${formatNumber(diameter)} × ${formatNumber(length)} é curto para ${formatNumber(grip)} mm de aperto: falta rosca para a porca.`)
         else
-          notes.push(`Furo passante de ${fmt(diameter + 1)} mm; aperto de ${fmt(grip)} mm.`)
+          notes.push(`Furo passante de ${formatNumber(diameter + 1)} mm; aperto de ${formatNumber(grip)} mm.`)
       }
       else if (fastener.kind === 'rivet') {
         if (held.some(l => !l.spec.isMetal))
           warn('Rebite em madeira', 'Rebite de repuxo precisa de metal dos dois lados: em madeira ele não segura.')
         else if (auto.length > this.ctx.picker.longestRivet && !fastener.length_mm)
-          warn('Rebite não alcança', `São ${fmt(auto.length)} mm de aperto: rebite comum vai até ${this.ctx.picker.longestRivet} mm. Use parafuso com porca.`)
+          warn('Rebite não alcança', `São ${formatNumber(auto.length)} mm de aperto: rebite comum vai até ${this.ctx.picker.longestRivet} mm. Use parafuso com porca.`)
       }
       else if (to > end + 0.1) {
-        warn('Fixação atravessa', `Com ${fmt(length)} mm, a ponta sai ${fmt(to - end, 1)} mm do outro lado de "${last.part.name}".`)
+        warn('Fixação atravessa', `Com ${formatNumber(length)} mm, a ponta sai ${formatNumber(to - end, 1)} mm do outro lado de "${last.part.name}".`)
       }
       if (fastener.kind === 'dowel' && held.some(l => l.spec.isMetal))
         warn('Cavilha em metal', 'Cavilha só funciona colada em madeira.')
       if (fastener.kind === 'dowel' && from < first!.enter)
-        warn('Cavilha comprida', `A cavilha de ${fmt(length)} mm não cabe na espessura de "${host.name}".`)
+        warn('Cavilha comprida', `A cavilha de ${formatNumber(length)} mm não cabe na espessura de "${host.name}".`)
       if (fastener.kind === 'nail' && held.some(l => l.spec.isMetal))
         warn('Prego em metal', 'Prego não entra em metal: use parafuso, rebite ou solda.')
 
       const tight = held.find(l => l.spec.isWood && this.edgeRoom(l.part, start, direction) < diameter * 1.5)
       if (tight)
-        warn('Fixação perto da borda', `Fica a ${fmt(this.edgeRoom(tight.part, start, direction), 1)} mm da borda de "${tight.part.name}": pode rachar. Afaste para pelo menos ${fmt(diameter * 1.5)} mm ou use um mais fino.`)
+        warn('Fixação perto da borda', `Fica a ${formatNumber(this.edgeRoom(tight.part, start, direction), 1)} mm da borda de "${tight.part.name}": pode rachar. Afaste para pelo menos ${formatNumber(diameter * 1.5)} mm ou use um mais fino.`)
     }
 
     const line = this.line(fastener.kind, { diameter, length }, held.length > 1 && held[1]!.spec.isMetal)
@@ -219,7 +220,7 @@ export class FixingDesigner {
       level: holds ? 'ok' : hostMetal && !others.length ? 'warning' : 'error',
       title: holds ? '' : hostMetal && !others.length ? 'Solda sem par' : 'Solda sem metal',
       notes: [holds
-        ? `Cordão de ${fmt(length)} mm entre "${host.name}" e ${joined.map(p => `"${p.name}"`).join(' e ')}.`
+        ? `Cordão de ${formatNumber(length)} mm entre "${host.name}" e ${joined.map(p => `"${p.name}"`).join(' e ')}.`
         : hostMetal && !others.length
           ? 'Nenhuma peça encosta neste ponto: ponha o cordão no encontro das duas.'
           : 'Solda só une metal com metal.'],
@@ -266,7 +267,7 @@ export class FixingDesigner {
       case 'dowel': {
         const thinnest = Math.min(...layers.slice(0, 2).map(l => thickness(ownBox(l.part))), Infinity)
         const room = Math.min(through, second ? depth : through) - 2
-        return { diameter: thinnest >= 15 ? 8 : 6, length: room >= 15 ? 30 : Math.max(10, Math.floor((room * 2) / 5) * 5) }
+        return { diameter: dowelDiameter(thinnest), length: room >= 15 ? 30 : Math.max(10, Math.floor((room * 2) / 5) * 5) }
       }
       case 'weld':
         return { diameter: 3, length: WELD_BEAD_MM }
@@ -314,9 +315,6 @@ export class FixingDesigner {
   }
 }
 
-const LEVELS: Level[] = ['ok', 'info', 'warning', 'error']
-const worst = (levels: Level[]) => levels.reduce((a, b) => (LEVELS.indexOf(b) > LEVELS.indexOf(a) ? b : a), 'ok')
-
 /**
  * The joints once the hand-placed fasteners are in: on a pair the user fixed by
  * hand they take the place of the automatic ones, unless a method was picked for
@@ -336,12 +334,7 @@ export function withFixings(joints: Joint[], fixings: ManualFixing[], overrides:
   const hardware = (list: ManualFixing[]) => {
     const own = list.filter(f => !counted.has(f.uid))
     own.forEach(f => counted.add(f.uid))
-    const lines = new Map<string, FastenerLine>()
-    for (const line of own.flatMap(f => f.lines)) {
-      const key = `${line.kind}|${line.spec}`
-      lines.set(key, { ...line, quantity: line.quantity + (lines.get(key)?.quantity ?? 0) })
-    }
-    return { lines: [...lines.values()], markers: own.map(f => f.marker) }
+    return { lines: sumLines(own.flatMap(f => f.lines)), markers: own.map(f => f.marker) }
   }
 
   const result = joints.map((j) => {
@@ -354,14 +347,14 @@ export function withFixings(joints: Joint[], fixings: ManualFixing[], overrides:
     if (picked.has(j.key!))
       return { ...j, extras: [...j.extras, ...lines], markers: [...j.markers, ...markers], notes: [...j.notes, `Mais ${list.length} ${list.length === 1 ? 'fixação manual' : 'fixações manuais'}.`] }
 
-    return { ...j, method: 'manual' as const, structural: true, overridden: false, fastener: lines[0] ?? null, extras: lines.slice(1), markers, level: worst(list.map(f => f.level)), notes }
+    return { ...j, method: 'manual' as const, structural: true, overridden: false, fastener: lines[0] ?? null, extras: lines.slice(1), markers, level: worstLevel(list.map(f => f.level)), notes }
   })
 
   // Parts a fastener holds together across a small gap have no joint of their own yet...
   for (const [key, list] of byPair) {
     const [a, b] = list[0]!.pairs.find(([x, y]) => jointKey(x, y) === key)!
     const { lines, markers } = hardware(list)
-    result.push(joint({ id: `manual:${key}`, method: 'manual', a, b, structural: true, fastener: lines[0] ?? null, extras: lines.slice(1), markers, level: worst(list.map(f => f.level)), notes: [...new Set(list.flatMap(f => f.notes))] }))
+    result.push(joint({ id: `manual:${key}`, method: 'manual', a, b, structural: true, fastener: lines[0] ?? null, extras: lines.slice(1), markers, level: worstLevel(list.map(f => f.level)), notes: [...new Set(list.flatMap(f => f.notes))] }))
   }
 
   return result

@@ -1,6 +1,6 @@
 import type { Context } from '../context'
 import type { Contact } from '../geometry'
-import type { Axis, Box, FastenerKind, FastenerMarker, Joint, Vec3 } from '../types'
+import type { Axis, Box, FastenerKind, FastenerMarker, Joint, Level, Vec3 } from '../types'
 import type { MaterialSpec } from '@/domain/material'
 import type { FurniturePart } from '@/types'
 import { jointKey } from '@/domain/furniture'
@@ -23,6 +23,17 @@ export interface Direction {
 
 export function at(values: Partial<Record<Axis, number>>): Vec3 {
   return [values[0] ?? 0, values[1] ?? 0, values[2] ?? 0]
+}
+
+const LEVELS: Level[] = ['ok', 'info', 'warning', 'error']
+
+export function worstLevel(levels: Level[]): Level {
+  return LEVELS[Math.max(0, ...levels.map(level => LEVELS.indexOf(level)))]!
+}
+
+/** Only alike metals weld together, and aluminium takes more than a home workshop has. */
+export function canWeld(a: MaterialSpec, b: MaterialSpec): boolean {
+  return a.isMetal && b.isMetal && a.family === b.family && a.family !== 'aluminum'
 }
 
 /** A joint with the optional fields filled with "nothing yet". */

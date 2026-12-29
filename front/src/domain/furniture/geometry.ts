@@ -3,15 +3,14 @@ import type { MaterialSpec } from '@/domain/material'
 import type { Box, Vec3 } from '@/engine/types'
 import type { FurniturePart, PartRotation } from '@/types'
 import { turnedEdges } from '@/domain/production/EdgeBanding'
-import { partBox, union } from '@/engine/geometry'
+import { partBox, POSITION, SIZE, union } from '@/engine/geometry'
 import { anglesOf, compose, inverse, isTilted, matrixOf, middleOf, NO_ROTATION, ownDirection, turn, untilted } from '@/engine/rotation'
 import { refitted, turnedFasteners } from './fixings'
+import { round } from '@/lib/numbers'
 
 /** 0 = X (width), 1 = Y (height), 2 = Z (depth). */
 export type PartAxis = 0 | 1 | 2
 
-const SIZE = ['width_mm', 'height_mm', 'depth_mm'] as const
-const POSITION = ['x_mm', 'y_mm', 'z_mm'] as const
 const AXES: PartAxis[] = [0, 1, 2]
 
 /** Smallest length a part can be stretched or shrunk to (mm). */
@@ -232,8 +231,4 @@ export function stretchableAxes(part: FurniturePart, spec: MaterialSpec): PartAx
   }
 
   return [...AXES]
-}
-
-function round(value: number): number {
-  return Math.round(value * 10) / 10
 }

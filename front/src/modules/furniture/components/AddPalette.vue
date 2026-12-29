@@ -2,14 +2,14 @@
 import type { RoomFilter as Room } from '@/domain/modules'
 import type { Shape } from '@/lib/shapes'
 import type { BuiltModule, ModuleSection, Origin, PartTemplateEntry, PieceCategory } from '@/types'
-import { Bookmark, Box, CornerDownRight, LayoutGrid, Plus, Search, Settings2, TriangleAlert } from '@lucide/vue'
+import { Bookmark, Box, CornerDownRight, LayoutGrid, Plus, Settings2, TriangleAlert } from '@lucide/vue'
 import { useStorage } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import InspectorSection from '@/components/editor/InspectorSection.vue'
 import RoomFilter from '@/components/catalog/RoomFilter.vue'
 import ShapeIcon from '@/components/ShapeIcon.vue'
+import SearchField from '@/components/SearchField.vue'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useModuleShape } from '@/composables/useModuleShape'
@@ -115,16 +115,13 @@ function isOffered(module: BuiltModule): boolean {
   <div class="flex h-full min-h-0 flex-col" :data-testid="`palette-${kind}`">
     <div class="grid gap-2 border-b p-2">
       <RoomFilter v-model="room" compact />
-      <div class="relative">
-        <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
-        <Input
-          v-model="query"
-          :placeholder="kind === 'pieces' ? 'Buscar peça…' : 'Buscar módulo…'"
-          :aria-label="kind === 'pieces' ? 'Buscar peça' : 'Buscar módulo'"
-          class="h-8 pl-7 text-[13px]"
-          data-testid="palette-search"
-        />
-      </div>
+      <SearchField
+        v-model="query"
+        compact
+        :placeholder="kind === 'pieces' ? 'Buscar peça…' : 'Buscar módulo…'"
+        :aria-label="kind === 'pieces' ? 'Buscar peça' : 'Buscar módulo'"
+        data-testid="palette-search"
+      />
       <p v-if="kind === 'pieces' && host.length" class="text-primary flex items-start gap-1.5 text-[11px] leading-snug" data-testid="palette-host">
         <CornerDownRight class="mt-px size-3 shrink-0" />
         Portas, gavetas e prateleiras vão para o conjunto selecionado ({{ host.length }} peças).

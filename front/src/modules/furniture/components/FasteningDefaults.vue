@@ -27,11 +27,6 @@ const SPACING_LIMITS = {
   edge_distance_mm: [10, 200],
   nail_spacing_mm: [30, 500],
 } as const
-
-function setSpacing(field: keyof typeof SPACING_LIMITS, value: number | null) {
-  const [min, max] = SPACING_LIMITS[field]
-  set(field, Math.min(max, Math.max(min, Math.round(value ?? min))))
-}
 </script>
 
 <template>
@@ -62,8 +57,9 @@ function setSpacing(field: keyof typeof SPACING_LIMITS, value: number | null) {
       suffix="mm"
       :min="SPACING_LIMITS.screw_spacing_mm[0]"
       :max="SPACING_LIMITS.screw_spacing_mm[1]"
+      :decimals="0"
       data-testid="screw-spacing"
-      @update:model-value="value => setSpacing('screw_spacing_mm', value)"
+      @update:model-value="value => set('screw_spacing_mm', value)"
     />
     <NumberField
       :model-value="fastening.edge_distance_mm"
@@ -71,7 +67,8 @@ function setSpacing(field: keyof typeof SPACING_LIMITS, value: number | null) {
       suffix="mm"
       :min="SPACING_LIMITS.edge_distance_mm[0]"
       :max="SPACING_LIMITS.edge_distance_mm[1]"
-      @update:model-value="value => setSpacing('edge_distance_mm', value)"
+      :decimals="0"
+      @update:model-value="value => set('edge_distance_mm', value)"
     />
     <NumberField
       :model-value="fastening.nail_spacing_mm"
@@ -79,7 +76,8 @@ function setSpacing(field: keyof typeof SPACING_LIMITS, value: number | null) {
       suffix="mm"
       :min="SPACING_LIMITS.nail_spacing_mm[0]"
       :max="SPACING_LIMITS.nail_spacing_mm[1]"
-      @update:model-value="value => setSpacing('nail_spacing_mm', value)"
+      :decimals="0"
+      @update:model-value="value => set('nail_spacing_mm', value)"
     />
   </div>
   <p class="text-muted-foreground text-[11px] leading-snug">

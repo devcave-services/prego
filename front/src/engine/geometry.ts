@@ -11,6 +11,9 @@ const MIN_OVERLAP_MM = 2
 
 export const AXES: readonly Axis[] = [0, 1, 2]
 export const AXIS_NAMES = ['X', 'Y', 'Z'] as const
+/** The fields of a part along each axis. */
+export const SIZE = ['width_mm', 'height_mm', 'depth_mm'] as const
+export const POSITION = ['x_mm', 'y_mm', 'z_mm'] as const
 
 /** The box around the part where it stands in the furniture. */
 export function partBox(part: FurniturePart): Box {
@@ -31,10 +34,6 @@ export function extent(box: Box, axis: Axis): number {
 
 export function center(box: Box): Vec3 {
   return [0, 1, 2].map(a => (box.min[a]! + box.max[a]!) / 2) as Vec3
-}
-
-export function volume(box: Box): number {
-  return extent(box, 0) * extent(box, 1) * extent(box, 2)
 }
 
 /** Axis of the smallest dimension: the panel's thickness. */
@@ -230,10 +229,6 @@ export function spreadCount(start: number, end: number, count: number, edge: num
   const step = (length - margin * 2) / (count - 1)
 
   return Array.from({ length: count }, (_, i) => start + margin + i * step)
-}
-
-export function point(axisValues: Partial<Record<Axis, number>>): Vec3 {
-  return [axisValues[0] ?? 0, axisValues[1] ?? 0, axisValues[2] ?? 0]
 }
 
 /**

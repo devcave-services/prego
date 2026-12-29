@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { Armchair, ArrowRight, Boxes, Hammer, House, Loader2, PackagePlus, Plus, Sparkles, Wallet } from '@lucide/vue'
 import type { Component } from 'vue'
-import { computed, ref } from 'vue'
-import { toast } from 'vue-sonner'
-import { ApiError } from '@/api'
+import { computed } from 'vue'
 import type { Tone } from '@/components/IconTile.vue'
 import IconTile from '@/components/IconTile.vue'
 import LoadGate from '@/components/LoadGate.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useAttempt } from '@/composables/useAttempt'
+import { useMoney } from '@/composables/useMoney'
 import { estimateFurniture } from '@/lib/estimate'
-import { categoryLabel, formatCurrency, formatDate } from '@/lib/format'
+import { categoryLabel, formatDate } from '@/lib/format'
 import { useLoader } from '@/composables/useLoader'
 import { useAuthStore } from '@/stores/auth'
 import { addSampleData, useFurnitureStore, useHousesStore, useMaterialsStore, useSceneModelsStore, useSettingsStore } from '@/stores'
@@ -23,30 +23,24 @@ const houses = useHousesStore()
 const settingsStore = useSettingsStore()
 const loader = useLoader(materials.load, furniture.load, houses.load, useSceneModelsStore().load)
 const empty = computed(() => !materials.items.length && !furniture.items.length && !houses.items.length)
-const addingSamples = ref(false)
+const { busy: addingSamples, attempt } = useAttempt()
 
-async function addSamples() {
-  addingSamples.value = true
-  try {
+function addSamples() {
+  void attempt('Não foi possível adicionar os exemplos.', async () => {
     await addSampleData()
-    toast.success('Dados de exemplo adicionados.')
-  }
-  catch (error) {
-    toast.error('Não foi possível adicionar os exemplos.', { description: ApiError.from(error).describe() })
-  }
-  finally {
-    addingSamples.value = false
-  }
+
+    return 'Dados de exemplo adicionados.'
+  })
 }
 
-const currency = computed(() => settingsStore.settings.currency)
+const { money } = useMoney()
 const lowStock = computed(() => materials.items.filter(m => m.stock_quantity <= 2).length)
 
 const firstName = computed(() => auth.user?.name.trim().split(/\s+/)[0] ?? '')
 
 const stats = computed<Array<{ label: string, value: string, hint: string, icon: Component, tone: Tone, to: string }>>(() => [
   { label: 'Materiais', value: String(materials.items.length), hint: `${lowStock.value} com estoque baixo`, icon: Boxes, tone: 'secondary', to: '/materiais' },
-  { label: 'Valor em estoque', value: formatCurrency(materials.stockValue, currency.value), hint: 'preço × quantidade', icon: Wallet, tone: 'secondary', to: '/materiais' },
+  { label: 'Valor em estoque', value: money(materials.stockValue), hint: 'preço × quantidade', icon: Wallet, tone: 'secondary', to: '/materiais' },
   { label: 'Móveis', value: String(furniture.items.length), hint: 'projetados', icon: Armchair, tone: 'primary', to: '/moveis' },
   { label: 'Plantas', value: String(houses.items.length), hint: `${houses.items.reduce((s, h) => s + h.placements.length, 0)} móveis posicionados`, icon: House, tone: 'tertiary', to: '/montagem' },
 ])
@@ -167,7 +161,7 @@ const recent = computed(() =>
                   {{ categoryLabel(item.category) }} · {{ item.parts.length }} peças
                 </p>
                 <p class="text-sm font-bold tabular-nums">
-                  {{ formatCurrency(total, currency) }}
+                  {{ money(total) }}
                 </p>
                 <p class="text-muted-foreground truncate text-xs">
                   {{ formatDate(item.updated_at) }}

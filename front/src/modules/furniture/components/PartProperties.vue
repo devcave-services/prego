@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { PartAxis } from '@/domain/furniture'
-import type { Joint, ManualFixing, ResolvedMechanism } from '@/engine'
-import type { FurniturePart, Material, Mechanism, PartRole, PartRotation } from '@/types'
+import type { FurniturePart, PartRole, PartRotation } from '@/types'
 import { BookmarkPlus, Copy, Frame, Layers, Link, Move3d, Pin, RotateCcwSquare, Ruler, Shapes, TriangleRight, Trash2, Wrench } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import NumberField from '@/components/NumberField.vue'
 import IconToggleGroup from '@/components/editor/IconToggleGroup.vue'
 import InspectorSection from '@/components/editor/InspectorSection.vue'
@@ -23,64 +22,41 @@ import { MaterialSpec } from '@/domain/material'
 import { AngledCuts, EdgeBanding } from '@/domain/production'
 import { partBox, PartSolid } from '@/engine'
 import { isTilted, NO_ROTATION } from '@/engine/rotation'
-import { formatDims, formatMm, formatNumber, partRoleHints, partRoleLabels } from '@/lib/format'
+import { formatDecimal, formatDims, formatMm, formatNumber, partRoleHints, partRoleLabels } from '@/lib/format'
 import { BAR_DIRECTION_OPTIONS, PART_ROLE_OPTIONS, SHEET_ORIENTATION_OPTIONS } from '@/lib/options'
 import { materialMismatch } from '@/lib/parts'
+import { useDesigner } from '@/modules/furniture/designer/Designer'
+import { useMaterialsStore } from '@/stores'
+import { round } from '@/lib/numbers'
 
 /** Everything about the selected part, in collapsible sections: role, material, size, movement and joints. */
-const props = defineProps<{
-  /** Sheets, boards, tubes and profiles a part can be made of. */
-  materials: Material[]
-  joints: Joint[]
-  names: Map<string, string>
-  selectedJointId: string | null
-  parts: FurniturePart[]
-  resolved: ResolvedMechanism[]
-  currency: string
-  /** Every fastener put by hand in the furniture. */
-  fixings: ManualFixing[]
-  selectedFixing: string | null
-}>()
-
-const emit = defineEmits<{
-  selectJoint: [id: string]
-  editJoint: [key: string]
-  selectFixing: [uid: string | null]
-  placeFixing: []
-  test: [mechanismUid: string]
-  saveTemplate: []
-  duplicate: []
-  remove: []
-  material: [id: number]
-  /** The size its material has. */
-  fitMaterial: []
-  turn: [axis: PartAxis, degrees: number]
-  /** Its ends taken to what they point at, cut to lie flat there. */
-  trimEnds: []
-}>()
-
 const part = defineModel<FurniturePart>({ required: true })
-const mechanisms = defineModel<Mechanism[]>('mechanisms', { required: true })
+
+const designer = useDesigner()
+const { selection, analysis, parts, catalog } = designer
+const { jointId } = selection
+const { report, names, mechanisms } = analysis
+const materials = useMaterialsStore()
 
 const SIZES = ['width_mm', 'height_mm', 'depth_mm'] as const
 const ANGLES = ['x_deg', 'y_deg', 'z_deg'] as const
 const AXIS_NAMES = ['X', 'Y', 'Z'] as const
 
-const material = computed(() => props.materials.find(m => m.id === part.value.material_id))
+const material = computed(() => materials.find(part.value.material_id))
 const spec = computed(() => MaterialSpec.of(material.value))
 const banding = computed(() => new EdgeBanding(part.value, material.value))
 const cut = computed(() => banding.value.cut)
 const weight = computed(() => spec.value.massKg([part.value.width_mm, part.value.height_mm, part.value.depth_mm]) * new PartSolid(part.value).fraction)
 const mismatch = computed(() => (material.value ? materialMismatch(part.value, material.value) : null))
-const ownJoints = computed(() => props.joints.filter(j => j.a === part.value.uid || j.b === part.value.uid))
+const ownJoints = computed(() => report.value.joints.filter(j => j.a === part.value.uid || j.b === part.value.uid))
 const overridden = computed(() => ownJoints.value.filter(j => j.overridden).length)
 const leaning = computed(() => isTilted(part.value))
 /** "Z 45°": only the axes it's turned about. */
 const angleSummary = computed(() => ANGLES
-  .flatMap((field, axis) => (part.value.rotation[field] ? [`${AXIS_NAMES[axis]} ${part.value.rotation[field].toLocaleString('pt-BR')}°`] : []))
+  .flatMap((field, axis) => (part.value.rotation[field] ? [`${AXIS_NAMES[axis]} ${formatDecimal(part.value.rotation[field])}°`] : []))
   .join(' · ') || 'Reta')
 /** Where the part starts, on each axis: the corner of the box around it when it's tilted. */
-const corner = computed(() => partBox(part.value).min.map(value => Math.round(value * 10) / 10) as [number, number, number])
+const corner = computed(() => partBox(part.value).min.map(value => round(value)) as [number, number, number])
 /** Bars turn by the direction of their length, sheets and boards by the side their thickness faces. */
 const orientation = computed(() => {
   if (!material.value || !spec.value.isCuttable)
@@ -100,21 +76,9 @@ function orient(axis: PartAxis) {
     part.value = oriented(part.value, axis, orientation.value.side)
 }
 
-/** The part before its angles were typed: "45" goes by "4" on the way, and may lift the part off the floor. */
-const turnedFrom = ref<FurniturePart | null>(null)
-
-function setAngle(field: keyof PartRotation, value: number | null) {
-  const from = turnedFrom.value?.uid === part.value.uid ? turnedFrom.value : part.value
-  const deg = Math.min(Math.max(Math.round((value ?? 0) * 100) / 100, -180), 180)
-  part.value = { ...tilted(from, { ...part.value.rotation, [field]: deg }), name: part.value.name }
-}
-
-/** Once typed, right angles become a swap of sizes. */
-function settleAngles() {
-  turnedFrom.value = null
-  const next = settled(part.value)
-  if (ANGLES.some(field => next.rotation[field] !== part.value.rotation[field]))
-    part.value = next
+/** Right angles become a swap of sizes. */
+function setAngle(field: keyof PartRotation, degrees: number) {
+  part.value = settled(tilted(part.value, { ...part.value.rotation, [field]: degrees }))
 }
 
 function straighten() {
@@ -122,7 +86,7 @@ function straighten() {
 }
 
 const motionSummary = computed(() => {
-  const mechanism = props.resolved.find(m => m.part_uids.includes(part.value.uid))
+  const mechanism = mechanisms.value.find(m => m.part_uids.includes(part.value.uid))
   return mechanism ? (mechanism.kind === 'hinge' ? 'Dobradiça' : 'Corrediça') : 'Fixa'
 })
 
@@ -130,42 +94,24 @@ function set<K extends keyof FurniturePart>(field: K, value: FurniturePart[K]) {
   part.value = { ...part.value, [field]: value }
 }
 
-function moveTo(axis: PartAxis, value: number | null) {
-  if (value === null)
-    return
+function moveTo(axis: PartAxis, value: number) {
   const offset: [number, number, number] = [0, 0, 0]
-  offset[axis] = Math.max(axis === 1 ? 0 : -100000, value) - corner.value[axis]
+  offset[axis] = value - corner.value[axis]
   part.value = shifted(part.value, offset)
 }
 
-/** The part before its sizes were typed: fasteners are placed from there, not from each digit on the way. */
-const sizedFrom = ref<FurniturePart | null>(null)
-
-function setSize(axis: PartAxis, value: number | null) {
-  const size = Math.max(1, value ?? 0)
-  const from = sizedFrom.value?.uid === part.value.uid ? { ...sizedFrom.value } : part.value
+function setSize(axis: PartAxis, size: number) {
   // Tilted, it grows along itself, from the end that stays...
   part.value = leaning.value
-    ? withFaceAt(from, axis, 1, faceCoordinate(from, axis, -1) + size)
-    : refitted(from, { ...part.value, [SIZES[axis]]: size })
+    ? withFaceAt(part.value, axis, 1, faceCoordinate(part.value, axis, -1) + size)
+    : refitted(part.value, { ...part.value, [SIZES[axis]]: size })
 }
 
-type Action = 'duplicate' | 'saveTemplate' | 'remove'
-
-const actions: Array<{ icon: typeof Copy, label: string, shortcut?: string, event: Action, destructive?: boolean }> = [
-  { icon: Copy, label: 'Clonar', shortcut: 'Ctrl+D', event: 'duplicate' },
-  { icon: BookmarkPlus, label: 'Salvar na paleta de peças', event: 'saveTemplate' },
-  { icon: Trash2, label: 'Excluir', shortcut: 'Delete', event: 'remove', destructive: true },
+const actions: Array<{ icon: typeof Copy, label: string, shortcut?: string, run: () => void, destructive?: boolean }> = [
+  { icon: Copy, label: 'Clonar', shortcut: 'Ctrl+D', run: () => parts.duplicate() },
+  { icon: BookmarkPlus, label: 'Salvar na paleta de peças', run: () => catalog.pieceFromSelected() },
+  { icon: Trash2, label: 'Excluir', shortcut: 'Delete', run: () => parts.remove(), destructive: true },
 ]
-
-function run(event: Action) {
-  if (event === 'duplicate')
-    emit('duplicate')
-  else if (event === 'saveTemplate')
-    emit('saveTemplate')
-  else
-    emit('remove')
-}
 </script>
 
 <template>
@@ -185,7 +131,7 @@ function run(event: Action) {
             variant="ghost"
             :aria-label="action.label"
             :class="action.destructive ? 'text-destructive hover:text-destructive' : ''"
-            @click="run(action.event)"
+            @click="action.run()"
           >
             <component :is="action.icon" />
           </Button>
@@ -213,10 +159,9 @@ function run(event: Action) {
     <InspectorSection id="part-material" title="Material" :icon="Layers" :summary="spec.isBar ? spec.sizeLabel : material?.thickness_mm ? `${formatNumber(material.thickness_mm)} mm` : undefined">
       <MaterialPicker
         :model-value="part.material_id"
-        :materials="materials"
-        :currency="currency"
+        :materials="materials.cuttable"
         title="Material da peça"
-        @update:model-value="value => value !== null && emit('material', value)"
+        @update:model-value="value => value !== null && parts.setMaterial(part.uid, value)"
       />
       <div
         v-if="mismatch"
@@ -226,7 +171,7 @@ function run(event: Action) {
         <span>
           {{ spec.isBar ? 'Seção' : 'Espessura' }} {{ mismatch.actual }}; o material tem {{ mismatch.expected }}.
         </span>
-        <Button size="xs" variant="outline" @click="emit('fitMaterial')">
+        <Button size="xs" variant="outline" @click="parts.fitToMaterial(part.uid)">
           Ajustar
         </Button>
       </div>
@@ -249,7 +194,7 @@ function run(event: Action) {
           @update:model-value="value => value !== null && orient(Number(value) as PartAxis)"
         />
       </PropertyField>
-      <div class="grid grid-cols-3 gap-2" @focusin="sizedFrom = part">
+      <div class="grid grid-cols-3 gap-2">
         <NumberField :model-value="part.width_mm" :label="leaning ? 'Largura' : 'Largura (X)'" suffix="mm" :min="1" @update:model-value="value => setSize(0, value)" />
         <NumberField :model-value="part.height_mm" :label="leaning ? 'Altura' : 'Altura (Y)'" suffix="mm" :min="1" @update:model-value="value => setSize(1, value)" />
         <NumberField :model-value="part.depth_mm" :label="leaning ? 'Prof.' : 'Prof. (Z)'" suffix="mm" :min="1" @update:model-value="value => setSize(2, value)" />
@@ -274,8 +219,8 @@ function run(event: Action) {
     </InspectorSection>
 
     <InspectorSection id="part-angle" title="Giro e inclinação" :icon="RotateCcwSquare" :summary="angleSummary">
-      <TurnButtons subject="a peça" @turn="(axis, degrees) => emit('turn', axis, degrees)" />
-      <div class="grid grid-cols-3 gap-2" @focusin="turnedFrom = part" @focusout="settleAngles">
+      <TurnButtons subject="a peça" @turn="(axis, degrees) => parts.turn(axis, degrees)" />
+      <div class="grid grid-cols-3 gap-2">
         <NumberField
           v-for="(field, axis) in ANGLES"
           :key="field"
@@ -284,12 +229,13 @@ function run(event: Action) {
           suffix="°"
           :min="-180"
           :max="180"
+          :decimals="2"
           :data-testid="`part-angle-${AXIS_NAMES[axis]!.toLowerCase()}`"
           @update:model-value="value => setAngle(field, value)"
         />
       </div>
       <div v-if="leaning" class="flex flex-wrap gap-1.5">
-        <Button size="xs" variant="outline" data-testid="trim-ends" @click="emit('trimEnds')">
+        <Button size="xs" variant="outline" data-testid="trim-ends" @click="parts.trimEnds(part.uid)">
           <TriangleRight /> Ajustar pontas às vizinhas
         </Button>
         <Button size="xs" variant="ghost" data-testid="straighten" @click="straighten">
@@ -315,7 +261,7 @@ function run(event: Action) {
       :summary="part.cuts.length ? new AngledCuts(part).label.replace(/ \(.*/, '') : 'Retos'"
       :default-open="false"
     >
-      <PartCuts :part="part" :material="material" @update="cuts => set('cuts', cuts)" @trim="emit('trimEnds')" />
+      <PartCuts :part="part" :material="material" @update="cuts => set('cuts', cuts)" @trim="parts.trimEnds(part.uid)" />
     </InspectorSection>
 
     <InspectorSection
@@ -331,7 +277,7 @@ function run(event: Action) {
 
     <InspectorSection id="part-position" title="Posição" :icon="Move3d" :summary="corner.map(formatMm).join(' · ')" :default-open="false">
       <div class="grid grid-cols-3 gap-2">
-        <NumberField v-for="(name, axis) in AXIS_NAMES" :key="name" :model-value="corner[axis]!" :label="name" suffix="mm" :min="axis === 1 ? 0 : undefined" @update:model-value="value => moveTo(axis as PartAxis, value)" />
+        <NumberField v-for="(name, axis) in AXIS_NAMES" :key="name" :model-value="corner[axis]!" :label="name" suffix="mm" :min="axis === 1 ? 0 : -100000" @update:model-value="value => moveTo(axis as PartAxis, value)" />
       </div>
       <p class="text-muted-foreground text-[11px]">
         Canto esquerdo, de baixo, de trás. A frente do móvel olha para +Z; o chão é Y = 0.
@@ -340,23 +286,15 @@ function run(event: Action) {
 
     <InspectorSection id="part-motion" title="Movimento" :icon="Wrench" :summary="motionSummary">
       <PartMotion
-        v-model:mechanisms="mechanisms"
         :part="part"
-        :parts="parts"
-        :resolved="resolved"
         @role="role => set('role', role)"
-        @test="uid => emit('test', uid)"
       />
     </InspectorSection>
 
     <InspectorSection id="part-fixings" title="Fixações manuais" :icon="Pin" :summary="part.fasteners.length ? String(part.fasteners.length) : 'Nenhuma'">
       <PartFixings
         :part="part"
-        :fixings="fixings"
-        :selected="selectedFixing"
         @update="fasteners => set('fasteners', fasteners)"
-        @select="uid => emit('selectFixing', uid)"
-        @place="emit('placeFixing')"
       />
     </InspectorSection>
 
@@ -373,9 +311,9 @@ function run(event: Action) {
           :joint="joint"
           :names="names"
           :from="part.uid"
-          :selected="joint.id === selectedJointId"
-          @select="id => emit('selectJoint', id)"
-          @edit="key => emit('editJoint', key)"
+          :selected="joint.id === jointId"
+          @select="id => selection.toggleJoint(id)"
+          @edit="key => designer.editJoint(key)"
         />
       </ul>
       <p v-else class="text-destructive text-xs">

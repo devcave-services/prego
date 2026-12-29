@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import IconToggleGroup from '@/components/editor/IconToggleGroup.vue'
 import { Button } from '@/components/ui/button'
 import { Standards } from '@/domain/standards'
+import { formatDecimal } from '@/lib/format'
 import { PART_FASTENER_OPTIONS } from '@/lib/options'
 
 /** What the next click in the 3D view puts on a part, while the "Fixar" mode is on. */
@@ -37,7 +38,7 @@ function setDiameter(event: Event) {
       Diâmetro
       <select :value="choice.diameter_mm ?? 0" class="bg-card text-foreground h-7 rounded-md border px-1.5 text-xs" data-testid="fasten-diameter" @change="setDiameter">
         <option :value="0">auto</option>
-        <option v-for="d in diameters" :key="d" :value="d">{{ choice.kind === 'bolt' ? `M${d}` : `${d.toLocaleString('pt-BR')} mm` }}</option>
+        <option v-for="d in diameters" :key="d" :value="d">{{ choice.kind === 'bolt' ? `M${d}` : `${formatDecimal(d)} mm` }}</option>
       </select>
     </label>
     <label class="text-muted-foreground grid gap-0.5 text-[10px]">

@@ -5,6 +5,8 @@ import * as THREE from 'three'
 import { parseModel } from '../models'
 import { modelPicture } from '../thumbnail'
 import { packGltf, rotateGlb } from './glb'
+import { OBJECT_LIMITS } from '@/domain/scene'
+import { clamp, round } from '@/lib/numbers'
 
 /** The largest file the API keeps. */
 export const MAX_GLB_BYTES = 60 * 1024 * 1024
@@ -56,7 +58,7 @@ export class ModelImport {
 
   /** What the API keeps, with every unit of the file worth `mmPerUnit`. */
   toInput(name: string, mmPerUnit: number, origin: Pick<SceneModelInput, 'source' | 'source_id'> = {}): SceneModelInput {
-    const [width_mm, height_mm, depth_mm] = this.size.map(v => Math.min(Math.max(Math.round(v * mmPerUnit * 10) / 10, 1), 20000)) as [number, number, number]
+    const [width_mm, height_mm, depth_mm] = this.size.map(v => clamp(round(v * mmPerUnit), OBJECT_LIMITS.minSize, OBJECT_LIMITS.maxSize)) as [number, number, number]
 
     return { name, ...origin, width_mm, height_mm, depth_mm, thumbnail: this.picture, file: new Blob([this.glb], { type: 'model/gltf-binary' }) }
   }

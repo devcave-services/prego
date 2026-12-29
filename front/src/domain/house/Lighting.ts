@@ -2,11 +2,10 @@ import type { FloorPlan } from './FloorPlan'
 import type { Point } from './geometry'
 import type { HouseLight, LightKind, Room, RoomPurpose, WallSide } from '@/types'
 import { uid } from '@/lib/format'
+import { clamp } from '@/lib/numbers'
+import { LIMITS } from '@/engine/rules'
 
-export const DEFAULT_ROOM_HEIGHT_MM = 2700
-
-/** What the API accepts for a light. */
-export const LIGHT_LIMITS = { minLumens: 10, maxLumens: 20000, minKelvin: 1800, maxKelvin: 8000, maxHeight: 6000, minLength: 100, maxLength: 10000 } as const
+export const DEFAULT_CEILING_MM = 2700
 
 const DEFAULTS: Record<LightKind, { lumens: number, height: (ceiling: number) => number }> = {
   ceiling: { lumens: 1800, height: ceiling => ceiling },
@@ -40,7 +39,7 @@ export class LightPlanner {
 
   /** A new light at a point of the plan, at the usual height of its kind. */
   create(kind: LightKind, point: Point, magnet = true): HouseLight {
-    const ceiling = this.plan.roomAt(point)?.height_mm ?? DEFAULT_ROOM_HEIGHT_MM
+    const ceiling = this.plan.roomAt(point)?.height_mm ?? DEFAULT_CEILING_MM
 
     return {
       uid: uid(),
@@ -61,8 +60,8 @@ export class LightPlanner {
       return { x_mm: Math.round(point.x), z_mm: Math.round(point.z), rotation_deg: rotation }
 
     const inner = this.plan.innerRect(room)
-    const x = Math.min(Math.max(point.x, inner.minX), inner.maxX)
-    const z = Math.min(Math.max(point.z, inner.minZ), inner.maxZ)
+    const x = clamp(point.x, inner.minX, inner.maxX)
+    const z = clamp(point.z, inner.minZ, inner.maxZ)
     if (kind === 'wall') {
       const sides: Array<[WallSide, number, Point]> = [
         ['top', z - inner.minZ, { x, z: inner.minZ }],
@@ -91,7 +90,7 @@ export class LightPlanner {
     const reach = kind === 'ceiling' ? 3500 : 1500
     const columns = Math.max(1, Math.ceil(width / reach))
     const rows = Math.max(1, Math.ceil(depth / reach))
-    const lumens = Math.min(Math.max(Math.ceil(needed / (columns * rows) / 100) * 100, 300), LIGHT_LIMITS.maxLumens)
+    const lumens = clamp(Math.ceil(needed / (columns * rows) / 100) * 100, 300, LIMITS.light_max_lumens)
 
     return Array.from({ length: columns * rows }, (_, i) => ({
       ...this.create(kind, { x: 0, z: 0 }, false),

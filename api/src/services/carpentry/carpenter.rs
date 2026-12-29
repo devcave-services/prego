@@ -7,10 +7,7 @@ use super::formula::{Formula, FormulaError, Scope};
 use super::kit::{Kit, KitError};
 use super::recipe::{BoardStep, BottlesStep, CabinetStep, DrawerStep, Recipe, Step};
 use crate::models::HingeEdge;
-use crate::support::rules::RULES;
-
-/// The most parts a piece of furniture may have.
-pub const MAX_PARTS: usize = 500;
+use crate::support::rules::{MAX_PARTS, RULES};
 
 /// The size something was ordered in, and what was chosen for it.
 #[derive(Clone, Debug, Default)]

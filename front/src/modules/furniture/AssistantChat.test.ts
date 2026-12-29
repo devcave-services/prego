@@ -36,16 +36,16 @@ function fakeApi(events: AssistantEvent[] | (() => AsyncGenerator<AssistantEvent
   }
 }
 
-function host(overrides: Partial<AssistantChatHost> = {}): AssistantChatHost & { drafts: FurnitureInput[], ends: boolean[] } {
+function host(overrides: Partial<AssistantChatHost> = {}): AssistantChatHost & { drafts: FurnitureInput[], ends: () => number } {
   const drafts: FurnitureInput[] = []
-  const ends: boolean[] = []
+  let ends = 0
   return {
     drafts,
-    ends,
+    ends: () => ends,
     furnitureId: () => 7,
     context: () => ({ furniture: blankFurniture(), issues: ['Sem peças'] }),
     applyDraft: furniture => drafts.push(furniture),
-    onTurnEnd: changed => ends.push(changed),
+    onTurnEnd: () => { ends++ },
     ...overrides,
   }
 }
@@ -81,7 +81,7 @@ describe('AssistantChat', () => {
 
     expect(api.sent).toEqual([{ message: 'Um nicho de parede', furniture: blankFurniture(), issues: ['Sem peças'] }])
     expect(designer.drafts).toEqual([nicho])
-    expect(designer.ends).toEqual([true])
+    expect(designer.ends()).toBe(1)
     expect(chat.working.value).toBe(false)
 
     const [question, reply] = chat.messages.value
@@ -133,7 +133,7 @@ describe('AssistantChat', () => {
     await turn
 
     expect(chat.messages.value[1]!.state).toBe('stopped')
-    expect(designer.ends).toEqual([true])
+    expect(designer.ends()).toBe(1)
   })
 
   it('needs a saved furniture and ignores blank messages', async () => {

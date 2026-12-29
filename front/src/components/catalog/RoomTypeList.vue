@@ -2,12 +2,11 @@
 import type { Origin, RoomType, RoomTypeInput } from '@/types'
 import { Pencil, Plus, RotateCcw, Trash2 } from '@lucide/vue'
 import { computed, ref, shallowRef } from 'vue'
-import { toast } from 'vue-sonner'
-import { ApiError } from '@/api'
 import RoomTypeDialog from '@/components/catalog/RoomTypeDialog.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useAttempt } from '@/composables/useAttempt'
 import { originLabels } from '@/lib/format'
 import { roomIcon } from '@/lib/roomIcons'
 
@@ -21,7 +20,7 @@ const props = defineProps<{
 
 const STEP = 10
 
-const busy = ref(false)
+const { busy, attempt } = useAttempt()
 const editOpen = ref(false)
 /** Null while it's a new one. */
 const editing = shallowRef<T | null>(null)
@@ -44,30 +43,24 @@ function askRemoval(type: T) {
   removeOpen.value = true
 }
 
-async function attempt(action: () => Promise<unknown>, done: string) {
-  busy.value = true
-  try {
+function change(action: () => Promise<unknown>, done: string) {
+  void attempt('Não foi possível mudar os cômodos.', async () => {
     await action()
     editOpen.value = false
-    toast.success(done)
-  }
-  catch (error) {
-    toast.error('Não foi possível mudar os cômodos.', { description: ApiError.from(error).describe() })
-  }
-  finally {
-    busy.value = false
-  }
+
+    return done
+  })
 }
 
 function save(input: RoomTypeInput) {
   const type = editing.value
-  void attempt(() => (type ? props.update(type.id, input) : props.create(input)), type ? `"${input.name}" atualizado.` : `"${input.name}" criado.`)
+  change(() => (type ? props.update(type.id, input) : props.create(input)), type ? `"${input.name}" atualizado.` : `"${input.name}" criado.`)
 }
 
 function remove() {
   const type = removing.value
   if (type)
-    void attempt(() => props.remove(type.id), restores.value ? 'O original voltou.' : `"${type.name}" excluído.`)
+    change(() => props.remove(type.id), restores.value ? 'O original voltou.' : `"${type.name}" excluído.`)
 }
 </script>
 

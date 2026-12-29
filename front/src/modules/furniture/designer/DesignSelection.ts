@@ -89,10 +89,11 @@ export class DesignSelection {
     this.parts.set(this.doc.value.parts.filter(p => key(p) === key(like)).map(p => p.uid))
   }
 
-  selectObject(uid: string): void {
+  selectObject(uid: string | null): void {
     this.select(null)
     this.objectUid.value = uid
-    this.view.inspectorTab.value = 'part'
+    if (uid)
+      this.view.inspectorTab.value = 'part'
   }
 
   toggleJoint(id: string): void {

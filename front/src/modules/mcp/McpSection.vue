@@ -2,8 +2,7 @@
 import type { ApiToken } from '@/types'
 import { KeyRound, Loader2, Trash2 } from '@lucide/vue'
 import { ref } from 'vue'
-import { toast } from 'vue-sonner'
-import { api, ApiError } from '@/api'
+import { api } from '@/api'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import LoadGate from '@/components/LoadGate.vue'
 import { Button } from '@/components/ui/button'
@@ -11,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useAttempt } from '@/composables/useAttempt'
 import { useLoader } from '@/composables/useLoader'
 import { formatDate } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
@@ -24,7 +24,7 @@ const url = api.http.url('/mcp')
 const tokens = ref<ApiToken[]>([])
 const loader = useLoader(load)
 const name = ref('Claude Code')
-const creating = ref(false)
+const { busy, attempt } = useAttempt()
 /** Text of the token just created; the API never shows it again. */
 const token = ref<string | null>(null)
 const revoking = ref<ApiToken | null>(null)
@@ -34,18 +34,11 @@ async function load() {
   tokens.value = await api.tokens.list()
 }
 
-async function create() {
-  creating.value = true
-  try {
+function create() {
+  void attempt('Não foi possível gerar o token.', async () => {
     token.value = (await api.tokens.create(name.value.trim())).token
     await load()
-  }
-  catch (error) {
-    toast.error('Não foi possível gerar o token.', { description: ApiError.from(error).describe() })
-  }
-  finally {
-    creating.value = false
-  }
+  })
 }
 
 function askRevoke(target: ApiToken) {
@@ -53,18 +46,17 @@ function askRevoke(target: ApiToken) {
   revokeOpen.value = true
 }
 
-async function revoke() {
+function revoke() {
   const target = revoking.value
   if (!target)
     return
-  try {
+
+  void attempt('Não foi possível revogar o token.', async () => {
     await api.tokens.remove(target.id)
     tokens.value = tokens.value.filter(t => t.id !== target.id)
-    toast.success(`"${target.name}" perdeu o acesso.`)
-  }
-  catch (error) {
-    toast.error('Não foi possível revogar o token.', { description: ApiError.from(error).describe() })
-  }
+
+    return `"${target.name}" perdeu o acesso.`
+  })
 }
 </script>
 
@@ -81,8 +73,8 @@ async function revoke() {
             <Label for="token-name" class="text-muted-foreground text-xs">Nome da conexão</Label>
             <Input id="token-name" v-model="name" required maxlength="100" />
           </div>
-          <Button type="submit" :disabled="creating || !name.trim()" data-testid="mcp-create">
-            <Loader2 v-if="creating" class="animate-spin" /><KeyRound v-else /> Gerar token
+          <Button type="submit" :disabled="busy || !name.trim()" data-testid="mcp-create">
+            <Loader2 v-if="busy" class="animate-spin" /><KeyRound v-else /> Gerar token
           </Button>
         </form>
         <p v-if="token" class="text-sm text-amber-700 dark:text-amber-400" role="status" data-testid="mcp-created">
@@ -132,7 +124,7 @@ async function revoke() {
           </li>
         </ul>
         <p class="text-muted-foreground mt-3 text-sm">
-          Recarregue a tela do Martello para ver o que ele criou. A API precisa estar rodando em <code class="text-xs">{{ url }}</code>.
+          Recarregue a tela do Martellus para ver o que ele criou. A API precisa estar rodando em <code class="text-xs">{{ url }}</code>.
         </p>
       </CardContent>
     </Card>

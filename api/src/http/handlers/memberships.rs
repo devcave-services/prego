@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::http::middleware::Current;
+use crate::http::middleware::{Current, Visible};
 use crate::models::{Member, MemberRole, Membership, User};
 
 #[laravel::input]
@@ -59,11 +59,10 @@ pub async fn index(Current(member): Current<Member>) -> laravel::Result<Json<Vec
 
 pub async fn update(
     Current(member): Current<Member>,
-    mut membership: Membership,
+    Visible(mut membership): Visible<Membership>,
     Valid(input): Valid<MembershipInput>,
 ) -> laravel::Result<Json<Person>> {
     member.ensure_manages()?;
-    member.ensure_owns(&membership)?;
     if input.role != MemberRole::Owner {
         ensure_someone_manages_without(&membership).await?;
     }
@@ -76,8 +75,10 @@ pub async fn update(
 }
 
 /// Takes someone out of the tenant. Anyone may leave; only owners may remove others.
-pub async fn destroy(Current(member): Current<Member>, membership: Membership) -> laravel::Result<NoContent> {
-    member.ensure_owns(&membership)?;
+pub async fn destroy(
+    Current(member): Current<Member>,
+    Visible(membership): Visible<Membership>,
+) -> laravel::Result<NoContent> {
     if membership.user_id != member.user.id {
         member.ensure_manages()?;
     }

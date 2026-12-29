@@ -35,7 +35,7 @@ onBeforeUnmount(() => {
 
 <template>
   <header ref="bar" class="bar">
-    <a :href="path('home')" class="brand"><BrandMark /> Martello</a>
+    <a :href="path('home')" class="brand"><BrandMark /> Martellus</a>
 
     <nav class="wide" :aria-label="copy.nav.main">
       <a v-for="name in pages" :key="name" :href="path(name)" :aria-current="name === page ? 'page' : undefined">{{ copy.nav[name as 'features'] }}</a>

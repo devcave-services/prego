@@ -37,6 +37,53 @@ pub const RULES: Rules = Rules {
     thin_sheet_mm: 8.0,
 };
 
+/// How much of something the API accepts, for the forms of the front-end to stop at the same place.
+// The validation attributes only take literals, so they repeat these; `tests/feature/limits.rs` compares them...
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, JsonSchema)]
+pub struct Limits {
+    /// The least width and height of a door, window or passage.
+    pub opening_min_mm: f64,
+    pub opening_max_width_mm: f64,
+    pub opening_max_height_mm: f64,
+    pub opening_max_sill_mm: f64,
+    pub light_max_height_mm: f64,
+    pub light_min_length_mm: f64,
+    pub light_max_length_mm: f64,
+    pub light_min_lumens: f64,
+    pub light_max_lumens: f64,
+    pub light_min_kelvin: f64,
+    pub light_max_kelvin: f64,
+    /// How far off the floor furniture may hang in a house.
+    pub furniture_max_elevation_mm: f64,
+    /// How far off the floor an imported 3D model may be.
+    pub object_max_elevation_mm: f64,
+    /// Degrees away from a square cut.
+    pub cut_min_deg: f64,
+    pub cut_max_deg: f64,
+}
+
+pub const LIMITS: Limits = Limits {
+    opening_min_mm: 200.0,
+    opening_max_width_mm: 6000.0,
+    opening_max_height_mm: 3500.0,
+    opening_max_sill_mm: 3000.0,
+    light_max_height_mm: 6000.0,
+    light_min_length_mm: 100.0,
+    light_max_length_mm: 10_000.0,
+    light_min_lumens: 10.0,
+    light_max_lumens: 20_000.0,
+    light_min_kelvin: 1800.0,
+    light_max_kelvin: 8000.0,
+    furniture_max_elevation_mm: 3000.0,
+    object_max_elevation_mm: 10_000.0,
+    cut_min_deg: 1.0,
+    cut_max_deg: 80.0,
+};
+
+/// The most parts and mechanisms a piece of furniture or a module may have, as their inputs also say.
+pub const MAX_PARTS: usize = 500;
+pub const MAX_MECHANISMS: usize = 200;
+
 /// The gaps the tenant wants around doors and drawer fronts, from their settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Gaps {

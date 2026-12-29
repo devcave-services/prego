@@ -2,14 +2,14 @@
 import type { MaterialFamilyInput, MaterialFamilySpec } from '@/types'
 import { Pencil } from '@lucide/vue'
 import { ref, shallowRef } from 'vue'
-import { toast } from 'vue-sonner'
-import { api, ApiError } from '@/api'
+import { api } from '@/api'
 import LoadGate from '@/components/LoadGate.vue'
 import NumberField from '@/components/NumberField.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useAttempt } from '@/composables/useAttempt'
 import { useLoader } from '@/composables/useLoader'
 import { formatNumber } from '@/lib/format'
 import { loadStandards } from '@/stores'
@@ -30,7 +30,7 @@ const loader = useLoader(async () => {
 })
 
 const open = ref(false)
-const busy = ref(false)
+const { busy, attempt } = useAttempt()
 const editing = shallowRef<MaterialFamilySpec | null>(null)
 const draft = ref<MaterialFamilyInput>({ label: '', density_kg_m3: 0, elasticity_mpa: 0, strength_mpa: 0, creep: 0, screw_holding: 0 })
 
@@ -46,20 +46,14 @@ async function save() {
   if (!family)
     return
 
-  busy.value = true
-  try {
+  await attempt('Não foi possível salvar.', async () => {
     const saved = await api.shared.updateMaterialFamily(family.id, draft.value)
     families.value = families.value.map(f => (f.id === saved.id ? saved : f))
     await loadStandards()
     open.value = false
-    toast.success('Salvo para todas as empresas.')
-  }
-  catch (error) {
-    toast.error('Não foi possível salvar.', { description: ApiError.from(error).describe() })
-  }
-  finally {
-    busy.value = false
-  }
+
+    return 'Salvo para todas as empresas.'
+  })
 }
 </script>
 
@@ -101,7 +95,7 @@ async function save() {
         <Input id="family-label" v-model="draft.label" maxlength="60" />
       </div>
       <div class="grid gap-3 sm:grid-cols-3">
-        <NumberField v-for="figure in FIGURES" :key="figure.key" :model-value="draft[figure.key]" :label="`${figure.label} (${figure.hint})`" :min="0" :step="0.1" @update:model-value="value => draft = { ...draft, [figure.key]: value ?? 0 }" />
+        <NumberField v-for="figure in FIGURES" :key="figure.key" v-model="draft[figure.key]" :label="`${figure.label} (${figure.hint})`" :min="0" :step="0.1" />
       </div>
     </EditorDialog>
   </LoadGate>

@@ -29,7 +29,7 @@ async function send() {
     <div v-if="sentTo" class="grid justify-items-start gap-3 text-sm" data-testid="reset-sent">
       <MailCheck class="text-primary size-8" />
       <p>
-        Se <strong class="break-all">{{ sentTo }}</strong> tem conta no Martello, o link já está a caminho. Ele vale por 60 minutos.
+        Se <strong class="break-all">{{ sentTo }}</strong> tem conta no Martellus, o link já está a caminho. Ele vale por 60 minutos.
       </p>
       <p class="text-muted-foreground">
         Não chegou? Olhe a caixa de spam ou espere um minuto e peça de novo.

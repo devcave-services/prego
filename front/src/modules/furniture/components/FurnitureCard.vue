@@ -6,8 +6,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useMoney } from '@/composables/useMoney'
 import { estimateFurniture } from '@/lib/estimate'
-import { categoryLabel, formatCurrency, formatDims } from '@/lib/format'
+import { categoryLabel, formatDims } from '@/lib/format'
 import { useMaterialsStore, useSettingsStore } from '@/stores'
 import { furnitureThumbnail } from '@/three/thumbnail'
 
@@ -22,6 +23,7 @@ const emit = defineEmits<{
 
 const materials = useMaterialsStore()
 const settingsStore = useSettingsStore()
+const { money } = useMoney()
 
 const estimate = computed(() => estimateFurniture(props.furniture, materials.items, settingsStore.settings))
 const warnings = computed(() => estimate.value.alerts.filter(a => a.level !== 'info').length)
@@ -50,7 +52,7 @@ const thumbnail = computed(() => furnitureThumbnail(props.furniture, materials.b
           {{ formatDims(furniture.width_mm, furniture.height_mm, furniture.depth_mm) }} · {{ furniture.parts.length }} peças
         </p>
         <p class="pt-1 text-base font-bold tabular-nums">
-          {{ formatCurrency(estimate.total, settingsStore.settings.currency) }}
+          {{ money(estimate.total) }}
         </p>
       </CardContent>
     </RouterLink>

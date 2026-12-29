@@ -1,21 +1,19 @@
 <script setup lang="ts">
-import type { Furniture, FurnitureCategory, Material } from '@/types'
-import { Plus, Search } from '@lucide/vue'
+import type { Furniture, FurnitureCategory } from '@/types'
+import { Plus } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import SearchField from '@/components/SearchField.vue'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { formatDims, furnitureCategoryLabels, mountingLabels } from '@/lib/format'
+import { matches } from '@/lib/text'
+import { useHouseSession } from '@/modules/house/editor/HouseSession'
+import { useFurnitureStore, useMaterialsStore } from '@/stores'
 import { furnitureThumbnail } from '@/three/thumbnail'
 
 /** The user's furniture, by category, ready to be dropped in the selected room. */
-const props = defineProps<{
-  furniture: Furniture[]
-  materials: Map<number, Material>
-  /** Where "insert" puts the furniture, for the button's label. */
-  targetRoom: string | null
-}>()
-
-const emit = defineEmits<{ insert: [furniture: Furniture] }>()
+const { placements, selection: { targetRoom } } = useHouseSession()
+const catalog = useFurnitureStore()
+const materials = useMaterialsStore()
 
 const query = ref('')
 
@@ -24,28 +22,24 @@ function categoryOf(item: Furniture): string {
 }
 
 const groups = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  const matching = props.furniture.filter(f => !q || f.name.toLowerCase().includes(q) || categoryOf(f).toLowerCase().includes(q))
   const byCategory = new Map<string, Furniture[]>()
-  for (const item of matching) {
+  for (const item of catalog.items) {
     const label = categoryOf(item)
-    byCategory.set(label, [...(byCategory.get(label) ?? []), item])
+    if (matches(`${item.name} ${label}`, query.value))
+      byCategory.set(label, [...(byCategory.get(label) ?? []), item])
   }
 
   return [...byCategory.entries()].sort(([a], [b]) => a.localeCompare(b))
 })
 
-const thumbnails = computed(() => new Map(props.furniture.map(f => [f.id, furnitureThumbnail(f, props.materials)])))
+const thumbnails = computed(() => new Map(catalog.items.map(f => [f.id, furnitureThumbnail(f, materials.byId)])))
 </script>
 
 <template>
   <div class="grid gap-3 p-2">
-    <div v-if="furniture.length > 5" class="relative">
-      <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
-      <Input v-model="query" placeholder="Buscar móvel" class="h-8 pl-7 text-sm" />
-    </div>
+    <SearchField v-if="catalog.items.length > 5" v-model="query" compact placeholder="Buscar móvel" aria-label="Buscar móvel" />
     <p class="text-muted-foreground px-1 text-[11px]">
-      Entra {{ targetRoom ? `em ${targetRoom}` : 'no primeiro cômodo' }}; móveis de parede já vão para a altura de uso.
+      Entra {{ targetRoom ? `em ${targetRoom.name}` : 'no primeiro cômodo' }}; móveis de parede já vão para a altura de uso.
     </p>
     <section v-for="[category, items] in groups" :key="category" class="grid gap-1">
       <h4 class="text-muted-foreground px-1 text-[11px] font-semibold">
@@ -58,7 +52,7 @@ const thumbnails = computed(() => new Map(props.furniture.map(f => [f.id, furnit
         class="hover:bg-muted group flex items-center gap-2 rounded-lg border p-1.5 text-left"
         :data-testid="`catalog-${item.id}`"
         :title="`Inserir ${item.name}`"
-        @click="emit('insert', item)"
+        @click="placements.insert(item)"
       >
         <img :src="thumbnails.get(item.id)" :alt="item.name" class="bg-muted size-11 shrink-0 rounded-md object-contain">
         <span class="min-w-0 flex-1">
@@ -71,7 +65,7 @@ const thumbnails = computed(() => new Map(props.furniture.map(f => [f.id, furnit
         </Button>
       </button>
     </section>
-    <p v-if="!furniture.length" class="text-muted-foreground p-3 text-center text-xs">
+    <p v-if="!catalog.items.length" class="text-muted-foreground p-3 text-center text-xs">
       Cadastre móveis em <RouterLink to="/moveis" class="underline">Móveis</RouterLink> para inseri-los na planta.
     </p>
     <p v-else-if="!groups.length" class="text-muted-foreground p-3 text-center text-xs">

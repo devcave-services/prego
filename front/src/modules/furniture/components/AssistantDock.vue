@@ -24,7 +24,7 @@ const chat = new AssistantChat(api.assistant, {
   applyDraft: changed => designer.replaceDraft(changed),
   // The whole reply becomes one undo step...
   onTurnStart: () => history.pause(),
-  onTurnEnd: changed => history.resume(changed),
+  onTurnEnd: () => history.resume(),
 })
 let loaded = false
 

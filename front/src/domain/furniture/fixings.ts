@@ -1,5 +1,7 @@
 import type { HingeEdge, FurniturePart, PartFastener } from '@/types'
 import { ownDirection, toFurniture, toOwnFrame } from '@/engine/rotation'
+import { clamp, round } from '@/lib/numbers'
+import { POSITION, SIZE } from '@/engine/geometry'
 
 /** Where a fastener put by hand sits on its part, in the coordinates of the furniture and back. */
 
@@ -11,8 +13,6 @@ const AXIS: Record<HingeEdge, readonly [axis: 0 | 1 | 2, side: 1 | -1]> = {
   back: [2, -1],
   front: [2, 1],
 }
-const POSITION = ['x_mm', 'y_mm', 'z_mm'] as const
-const SIZE = ['width_mm', 'height_mm', 'depth_mm'] as const
 
 type Triple = [number, number, number]
 
@@ -49,7 +49,7 @@ export function fastenerDirection(part: FurniturePart, face: HingeEdge): Triple 
 /** The position on this face of a point in furniture millimetres, kept on the part. */
 export function onFace(part: FurniturePart, face: HingeEdge, point: readonly number[]): { u_mm: number, v_mm: number } {
   const own = toOwnFrame(part, point as Triple)
-  const [u, v] = faceAxes(face).map(a => round(clamp(own[a]! - part[POSITION[a]], part[SIZE[a]]))) as [number, number]
+  const [u, v] = faceAxes(face).map(a => round(clamp(own[a]! - part[POSITION[a]], 0, part[SIZE[a]]))) as [number, number]
 
   return { u_mm: u, v_mm: v }
 }
@@ -66,7 +66,7 @@ export function refitted(before: FurniturePart, after: FurniturePart): Furniture
     const [old, size] = [before[SIZE[axis]], after[SIZE[axis]]]
     if (Math.abs(value - old / 2) < 0.6)
       return round(value + (size - old) / 2)
-    return round(clamp(value > old / 2 ? size - (old - value) : value, size))
+    return round(clamp(value > old / 2 ? size - (old - value) : value, 0, size))
   }
 
   return {
@@ -92,12 +92,4 @@ export function turnedFasteners(before: FurniturePart, after: FurniturePart, mat
 
     return { ...f, face, ...onFace(after, face, point) }
   })
-}
-
-function clamp(value: number, max: number): number {
-  return Math.min(Math.max(value, 0), max)
-}
-
-function round(value: number): number {
-  return Math.round(value * 10) / 10
 }

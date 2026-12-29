@@ -1,11 +1,5 @@
 use laravel::config::Section;
 
-#[derive(Debug, Clone, Section)]
-pub struct Sentry {
-    #[env("SENTRY_DSN")]
-    pub dsn: Option<String>,
-}
-
 /// The Mistral API, which the furniture design assistant talks to through its OpenAI-compatible Chat Completions
 /// endpoint. Without a key the assistant answers that it isn't configured.
 #[derive(Debug, Clone, Section)]

@@ -1,22 +1,24 @@
 <script setup lang="ts">
 import type { SceneModel } from '@/types'
-import { Box, Pencil, Search, Trash2 } from '@lucide/vue'
+import { Box, Pencil, Trash2 } from '@lucide/vue'
 import { computed, ref } from 'vue'
-import { toast } from 'vue-sonner'
-import { ApiError } from '@/api'
+import SearchField from '@/components/SearchField.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useAttempt } from '@/composables/useAttempt'
 import { formatDims } from '@/lib/format'
+import { matches } from '@/lib/text'
 import { useSceneModelsStore } from '@/stores'
 
 /** The models already imported, to insert, rename or delete. */
 const emit = defineEmits<{ insert: [model: SceneModel], browse: [] }>()
 
 const store = useSceneModelsStore()
+const { attempt } = useAttempt()
 const query = ref('')
 const editing = ref<number | null>(null)
 const name = ref('')
-const shown = computed(() => store.items.filter(m => m.name.toLowerCase().includes(query.value.trim().toLowerCase())))
+const shown = computed(() => store.items.filter(m => matches(m.name, query.value)))
 
 function rename(model: SceneModel) {
   editing.value = model.id
@@ -30,31 +32,24 @@ async function saveName(model: SceneModel) {
   const next = name.value.trim()
   if (!next || next === model.name)
     return
-  try {
+
+  await attempt('Não foi possível renomear o modelo.', async () => {
     await store.update(model.id, { name: next })
-  }
-  catch (error) {
-    toast.error('Não foi possível renomear o modelo.', { description: ApiError.from(error).describe() })
-  }
+  })
 }
 
 async function remove(model: SceneModel) {
-  try {
+  await attempt('Não foi possível excluir o modelo.', async () => {
     await store.remove(model.id)
-    toast.success(`"${model.name}" excluído.`)
-  }
-  catch (error) {
-    toast.error('Não foi possível excluir o modelo.', { description: ApiError.from(error).describe() })
-  }
+
+    return `"${model.name}" excluído.`
+  })
 }
 </script>
 
 <template>
   <div class="grid gap-4">
-    <div v-if="store.items.length > 6" class="relative">
-      <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-      <Input v-model="query" placeholder="Buscar nos meus modelos" class="pl-8" />
-    </div>
+    <SearchField v-if="store.items.length > 6" v-model="query" placeholder="Buscar nos meus modelos" aria-label="Buscar nos meus modelos" />
     <div v-if="store.items.length" class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
       <div v-for="model in shown" :key="model.id" class="group relative rounded-lg border" :data-testid="`model-${model.id}`">
         <button type="button" class="hover:bg-muted block w-full rounded-t-lg" :title="`Inserir ${model.name}`" data-testid="insert-model" @click="emit('insert', model)">

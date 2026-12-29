@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { Analysis, Joint } from '@/engine'
-import type { Material } from '@/types'
+import type { Joint } from '@/engine'
 import { MousePointerClick, PackageCheck } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import JointRow from '@/modules/furniture/components/JointRow.vue'
@@ -8,26 +7,19 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { hardwareUpdates, matchHardware } from '@/engine/hardware'
 import { formatNumber, materialUnitLabels } from '@/lib/format'
+import { useDesigner } from '@/modules/furniture/designer/Designer'
+import { useMaterialsStore } from '@/stores'
 import { FASTENER_COLORS } from '@/three/fasteners'
 
-const props = defineProps<{
-  analysis: Analysis
-  materials: Material[]
-  names: Map<string, string>
-  selectedJointId: string | null
-}>()
-
-const emit = defineEmits<{
-  selectJoint: [id: string]
-  editJoint: [key: string]
-  selectFixing: [uid: string]
-  placeFixing: []
-  apply: [updates: ReturnType<typeof hardwareUpdates>]
-}>()
+/** Every fastener the furniture takes, and the joints they hold. */
+const designer = useDesigner()
+const { selection, parts, analysis: { report, names } } = designer
+const { jointId } = selection
+const materials = useMaterialsStore()
 
 const showAll = ref(false)
 
-const matches = computed(() => matchHardware(props.analysis.fasteners, props.materials))
+const matches = computed(() => matchHardware(report.value.fasteners, materials.items))
 const updates = computed(() => hardwareUpdates(matches.value))
 const unmatched = computed(() => matches.value.filter(m => !m.material).length)
 
@@ -44,7 +36,7 @@ const groups: Array<{ title: string, methods: Joint['method'][] }> = [
 const grouped = computed(() => groups
   .map(g => ({
     ...g,
-    joints: props.analysis.joints.filter(j =>
+    joints: report.value.joints.filter(j =>
       g.methods.includes(j.method)
       && (showAll.value || (j.method !== 'contact' && !(j.method === 'bearing' && j.b === 'floor')))),
   }))
@@ -58,7 +50,7 @@ const grouped = computed(() => groups
         <h3 class="text-sm font-semibold">
           Ferragens previstas
         </h3>
-        <span class="text-muted-foreground text-xs tabular-nums">{{ formatNumber(analysis.stats.fasteners) }} itens</span>
+        <span class="text-muted-foreground text-xs tabular-nums">{{ formatNumber(report.stats.fasteners) }} itens</span>
       </div>
       <ul v-if="matches.length" class="divide-y rounded-lg border">
         <li v-for="{ line, material } in matches" :key="`${line.kind}${line.spec}`" class="flex items-center gap-2 px-3 py-1.5">
@@ -73,9 +65,9 @@ const grouped = computed(() => groups
         </li>
       </ul>
       <p v-else class="text-muted-foreground text-xs">
-        Encoste as peças umas nas outras para o Martello prever as fixações.
+        Encoste as peças umas nas outras para o Martellus prever as fixações.
       </p>
-      <Button v-if="updates.length" variant="outline" size="sm" @click="emit('apply', updates)">
+      <Button v-if="updates.length" variant="outline" size="sm" @click="parts.applyHardware(updates)">
         <PackageCheck /> Levar {{ updates.length }} {{ updates.length === 1 ? 'item' : 'itens' }} para o orçamento
       </Button>
       <p v-if="updates.length" class="text-muted-foreground text-[11px]">
@@ -91,9 +83,9 @@ const grouped = computed(() => groups
       <h3 class="text-sm font-semibold">
         Fixações manuais
       </h3>
-      <ul v-if="analysis.fixings.length" class="divide-y rounded-lg border" data-testid="fixing-list">
-        <li v-for="f in analysis.fixings" :key="f.uid">
-          <button type="button" class="hover:bg-muted flex w-full items-center gap-2 px-3 py-1.5 text-left" @click="emit('selectFixing', f.uid)">
+      <ul v-if="report.fixings.length" class="divide-y rounded-lg border" data-testid="fixing-list">
+        <li v-for="f in report.fixings" :key="f.uid">
+          <button type="button" class="hover:bg-muted flex w-full items-center gap-2 px-3 py-1.5 text-left" @click="selection.selectFixing(f.uid)">
             <span class="size-2 shrink-0 rounded-full" :style="{ background: FASTENER_COLORS[f.kind] }" />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-[13px]">{{ f.spec }}</span>
@@ -104,7 +96,7 @@ const grouped = computed(() => groups
           </button>
         </li>
       </ul>
-      <Button variant="outline" size="sm" data-testid="fastening-place" @click="emit('placeFixing')">
+      <Button variant="outline" size="sm" data-testid="fastening-place" @click="designer.startFastening()">
         <MousePointerClick /> Pôr fixação no 3D
       </Button>
     </section>
@@ -129,9 +121,9 @@ const grouped = computed(() => groups
             :key="joint.id"
             :joint="joint"
             :names="names"
-            :selected="joint.id === selectedJointId"
-            @select="id => emit('selectJoint', id)"
-            @edit="key => emit('editJoint', key)"
+            :selected="joint.id === jointId"
+            @select="id => selection.toggleJoint(id)"
+            @edit="key => designer.editJoint(key)"
           />
         </ul>
       </div>

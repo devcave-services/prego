@@ -6,14 +6,14 @@ import { computed } from 'vue'
 import ColorSwatch from '@/components/ColorSwatch.vue'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useMoney } from '@/composables/useMoney'
 import { MaterialSpec } from '@/domain/material'
-import { hardwareKindLabels, formatCurrency, formatDims, formatNumber, materialUnitLabels } from '@/lib/format'
+import { hardwareKindLabels, formatDims, formatNumber, materialUnitLabels } from '@/lib/format'
 import { FASTENER_COLORS } from '@/three/fasteners'
 
 /** The bill of materials: cut list, stock to buy, predicted hardware, accessories and totals. */
 const props = defineProps<{
   bom: BillOfMaterials
-  currency: string
   /** Printed report: no buttons, no clickable rows. */
   print?: boolean
   /** Covers several furniture: says where each part goes, and has no single design to select parts in or add hardware to. */
@@ -44,7 +44,7 @@ function applyAll() {
   emit('applyHardware', props.bom.purchases.map(p => ({ material: p.material, quantity: p.quantity, lines: p.lines })))
 }
 
-const money = (value: number) => formatCurrency(value, props.currency)
+const { money } = useMoney()
 </script>
 
 <template>
@@ -257,7 +257,7 @@ const money = (value: number) => formatCurrency(value, props.currency)
         </TableBody>
       </Table>
       <p v-else class="text-muted-foreground text-xs">
-        Nenhuma ferragem prevista: encoste as peças para o Martello calcular as fixações.
+        Nenhuma ferragem prevista: encoste as peças para o Martellus calcular as fixações.
       </p>
 
       <Table v-if="bom.purchases.length" class="text-xs">

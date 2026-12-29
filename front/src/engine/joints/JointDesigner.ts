@@ -3,9 +3,10 @@ import type { Context } from '../context'
 import type { Contact } from '../geometry'
 import type { Joint, Level } from '../types'
 import type { JoinMethod, JointOverride } from '@/types'
+import { formatDecimal } from '@/lib/format'
 import { roleOf } from '../context'
 import { extent, thicknessAxis } from '../geometry'
-import { joint, JointSite } from './JointSite'
+import { joint, JointSite, worstLevel } from './JointSite'
 import { MiterDesigner } from './MiterDesigner'
 import { BEARING, MIN_SCREW_EDGE_MM, PINS, STRATEGIES } from './strategies'
 
@@ -44,7 +45,7 @@ export class JointDesigner {
 
     if (strategy === auto.strategy && auto.note) {
       designed.notes.push(auto.note)
-      designed.level = worst(designed.level, 'warning')
+      designed.level = worstLevel([designed.level, 'warning'])
     }
 
     return {
@@ -132,7 +133,7 @@ export class JointDesigner {
     if (edge < MIN_SCREW_EDGE_MM) {
       return {
         strategy: STRATEGIES.brackets,
-        note: `A borda de "${d.into.name}" tem ${edge.toLocaleString('pt-BR')} mm: fina demais para parafuso. Use cantoneiras (ou cola + cavilha).`,
+        note: `A borda de "${d.into.name}" tem ${formatDecimal(edge)} mm: fina demais para parafuso. Use cantoneiras (ou cola + cavilha).`,
       }
     }
 
@@ -143,10 +144,4 @@ export class JointDesigner {
 
     return { strategy: STRATEGIES.screws }
   }
-}
-
-function worst(a: Level, b: Level): Level {
-  const order: Level[] = ['ok', 'info', 'warning', 'error']
-
-  return order.indexOf(a) >= order.indexOf(b) ? a : b
 }

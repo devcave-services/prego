@@ -1,6 +1,7 @@
 import type { FurnitureInput } from '@/types'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FASTENING, jointKey } from '@/domain/furniture'
+import { jointKey } from '@/domain/furniture'
+import { DEFAULT_FASTENING } from '@/engine/rules'
 import { estimateFurniture } from '@/lib/estimate'
 import { makePart } from '@/lib/parts'
 import { furnitureExample } from '@/test/fixtures/catalog'

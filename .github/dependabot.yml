@@ -1,0 +1,44 @@
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    groups:
+      github-actions:
+        patterns: ['*']
+
+  - package-ecosystem: docker
+    directories: [/api, /front, /site]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    groups:
+      docker:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directories: [/front, /site, /api]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    groups:
+      npm:
+        update-types: [minor, patch]
+
+  - package-ecosystem: cargo
+    directory: /api
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    groups:
+      cargo:
+        # O framework ainda é beta: cada versão dele vem num pull request próprio.
+        exclude-patterns: ['laravel-rust*']
+        update-types: [minor, patch]

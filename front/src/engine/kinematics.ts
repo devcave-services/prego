@@ -5,6 +5,7 @@ import { capacityOf, createContext, GRAVITY } from './context'
 import { edgeAxis, hingeEdges, swing } from './doors'
 import { center, extent, ownBox, partBox, planeAxes, thicknessAxis, union } from './geometry'
 import { ownDirection } from './rotation'
+import { clamp } from '@/lib/numbers'
 
 /** Unit quaternion `[x, y, z, w]`. */
 export type Quat = [number, number, number, number]
@@ -109,7 +110,7 @@ export function mechanismFrames(parts: FurniturePart[], mechanisms: ResolvedMech
       outward,
       span: extent(main, E),
       length: extent(main, L),
-      limit: Math.min(Math.max(0, m.limit), 180),
+      limit: clamp(m.limit, 0, 180),
       hinges: m.hinges,
       anchorUid: m.anchor_uid,
       swing: swing(main, edge),
@@ -239,11 +240,15 @@ export function sweep(scene: MotionScene, frameUid: string, from: number, to: nu
   if (!frame)
     return { value: from, blocker: null }
 
-  const target = Math.min(Math.max(to, 0), frame.limit)
+  const target = clamp(to, 0, frame.limit)
   // Overlaps that already exist where the motion starts (a badly placed part) must not lock it...
   const ignore = new Set(scene.obstacles.filter(o => o.frame !== frameUid && blockedBy(scene, frame, from, values, o)).map(o => o.uid))
-  if (blockerAt(scene, frameUid, from, values, new Set(ignore)) === 'o chão')
+  const start = transformAt(frame, from)
+  const past = (axis: 1 | 2) => frame.partUids.some(uid => lowest(moved(scene.shapes.get(uid)!, start), axis) < -TOUCH_TOLERANCE_MM)
+  if (past(1))
     ignore.add('floor')
+  if (past(2))
+    ignore.add('wall')
 
   const step = frame.kind === 'hinge' ? 2 : 5
   const steps = Math.ceil(Math.abs(target - from) / step)

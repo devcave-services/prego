@@ -63,7 +63,7 @@ function setParam({ key }: Param, value: number) {
         :min="least(field.key)"
         :max="MODULE_SIZE_LIMITS.max"
         :data-testid="`customize-${field.key}`"
-        @update:model-value="value => choice = { ...choice, [field.key]: value ?? 0 }"
+        @update:model-value="value => choice = { ...choice, [field.key]: value }"
       />
     </div>
 
@@ -79,8 +79,9 @@ function setParam({ key }: Param, value: number) {
           :label="param.label"
           :min="param.min"
           :max="param.max"
+          :decimals="0"
           :data-testid="`param-${param.key}`"
-          @update:model-value="value => setParam(param, Math.min(param.max, Math.max(param.min, Math.round(value ?? param.default))))"
+          @update:model-value="value => setParam(param, value)"
         />
       </template>
     </div>

@@ -26,10 +26,6 @@ export class PartSelection {
     this.uids.value = [...new Set(uids)]
   }
 
-  clear(): void {
-    this.uids.value = []
-  }
-
   /** Ctrl or Shift + click: adds the part, or takes it out. */
   toggle(uid: string): void {
     this.set(this.has(uid) ? this.uids.value.filter(u => u !== uid) : [...this.uids.value, uid])

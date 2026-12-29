@@ -54,10 +54,10 @@ function cancel(invitation: Invitation) {
       <CardTitle>Convites</CardTitle>
       <CardDescription>
         <template v-if="sendsMail">
-          A pessoa recebe um e-mail com o link, e o convite aparece quando ela entra no Martello com este endereço.
+          A pessoa recebe um e-mail com o link, e o convite aparece quando ela entra no Martellus com este endereço.
         </template>
         <template v-else>
-          O convite aparece para a pessoa quando ela entra no Martello com este e-mail. O envio de mensagens está desligado, então avise-a.
+          O convite aparece para a pessoa quando ela entra no Martellus com este e-mail. O envio de mensagens está desligado, então avise-a.
         </template>
       </CardDescription>
     </CardHeader>

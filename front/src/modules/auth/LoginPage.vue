@@ -15,7 +15,7 @@ const router = useRouter()
 
 const form = reactive({ email: emailFrom(route), password: '' })
 const { errors, message, submitting, submit } = useAuthForm<'email' | 'password'>()
-const demoAccount = import.meta.env.DEV ? { email: 'demo@martello.test', password: 'password' } : null
+const demoAccount = import.meta.env.DEV ? { email: 'demo@martellus.test', password: 'password' } : null
 
 async function login() {
   if (await submit(() => auth.login(form)))

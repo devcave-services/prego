@@ -1,11 +1,12 @@
 import type { PartAxis } from './geometry'
 import type { Vec3 } from '@/engine/types'
 import type { FurniturePart, Mounting, PartCut } from '@/types'
-import { CONTACT_TOLERANCE_MM } from '@/engine/geometry'
+import { CONTACT_TOLERANCE_MM, SIZE } from '@/engine/geometry'
 import { inverse, matrixOf, middleOf, ownDirection, turn } from '@/engine/rotation'
 import { dot, PartSolid } from '@/engine/solid'
 import { faceName, refitted } from './fixings'
 import { featureAxis, shifted, sizeOf } from './geometry'
+import { round } from '@/lib/numbers'
 
 /** How far past its end the part looks for something to rest on. */
 const REACH_MM = 400
@@ -18,7 +19,6 @@ const STEEPEST_DEG = 80
 /** How far off a single slant the cut may be (~1°). */
 const TWIST = 0.02
 
-const SIZE = ['width_mm', 'height_mm', 'depth_mm'] as const
 
 /** What one end of the part points at. */
 interface Target {
@@ -142,7 +142,7 @@ export class EndTrim {
   }
 
   private static cutTo(part: FurniturePart, axis: PartAxis, low: End, high: End): FurniturePart {
-    const size = Math.round((low.reach + high.reach) * 10) / 10
+    const size = round(low.reach + high.reach)
     const grown = size - sizeOf(part)[axis]
     const forward = (high.reach - low.reach) / 2
     // The middle goes along the length; the part's own corner also goes back by half of what it grew...

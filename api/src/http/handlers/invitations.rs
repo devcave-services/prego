@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use schemars::JsonSchema;
 
-use crate::http::middleware::Current;
+use crate::http::middleware::{Current, Visible};
 use crate::mail::InvitationReceived;
 use crate::models::{Invitation, Member, MemberRole, Membership, User};
 
@@ -63,8 +63,10 @@ pub async fn store(
     Ok(Created(invitation))
 }
 
-pub async fn destroy(Current(member): Current<Member>, invitation: Invitation) -> laravel::Result<NoContent> {
-    member.ensure_owns(&invitation)?;
+pub async fn destroy(
+    Current(member): Current<Member>,
+    Visible(invitation): Visible<Invitation>,
+) -> laravel::Result<NoContent> {
     member.ensure_manages()?;
 
     invitation.delete().await?;

@@ -11,9 +11,8 @@ use std::sync::{Arc, Mutex};
 use futures_util::StreamExt;
 use laravel::config::Section;
 use laravel::container::singleton;
-use laravel::http::sse::{Event, Sender};
+use laravel::http::sse::Sender;
 use laravel::model::update;
-use laravel::prelude::*;
 use serde_json::{Value, json};
 use strands::conversation_manager::{SlidingWindowConversationManager, SlidingWindowConversationManagerConfig};
 use strands::models::Model;
@@ -28,7 +27,7 @@ pub use self::transcript::ChatMessage;
 use crate::config::services::Mistral;
 use crate::models::{AssistantConversation, Entry, FurnitureModule};
 use crate::services::carpentry::Supplies;
-use crate::services::mistral;
+use crate::services::mistral::{self, send, send_error, setup_error};
 
 /// Older messages drop out of the agent's context past this many; the saved chat keeps them all.
 const CONTEXT_WINDOW_MESSAGES: usize = 80;
@@ -106,7 +105,7 @@ impl Assistant {
             window_size: Some(CONTEXT_WINDOW_MESSAGES),
             ..Default::default()
         })
-        .map_err(agent_error)?;
+        .map_err(setup_error)?;
 
         let mut agent = Agent::builder()
             .model(model)
@@ -114,10 +113,10 @@ impl Assistant {
             .messages(history)
             .tools(tools.tools())
             .conversation_manager(window)
-            .retry_strategy(mistral::retry_strategy(self.attempts).map_err(agent_error)?)
+            .retry_strategy(mistral::retry_strategy(self.attempts).map_err(setup_error)?)
             .printer(false)
             .build()
-            .map_err(agent_error)?;
+            .map_err(setup_error)?;
 
         let outcome = stream_turn(&mut agent, &turn.message, &workbench, sender).await?;
         if let Err(message) = outcome {
@@ -135,7 +134,7 @@ impl Assistant {
         })
         .await?;
 
-        sender.send(Event::new("done", Json(json!({ "ok": true })))).await
+        send(sender, "done", json!({ "ok": true })).await
     }
 }
 
@@ -158,18 +157,18 @@ async fn stream_turn(
         match event {
             AgentStreamEvent::ModelStreamUpdate(update) => {
                 if let Some(delta) = update.text_delta() {
-                    sender.send(Event::new("text", Json(json!({ "delta": delta })))).await?;
+                    send(sender, "text", json!({ "delta": delta })).await?;
                 }
             }
             AgentStreamEvent::BeforeToolCall(call) => {
                 let label = transcript::describe_action(&call.tool_use.name, &call.tool_use.input);
                 let action = json!({ "id": call.tool_use.tool_use_id, "name": call.tool_use.name, "label": label });
-                sender.send(Event::new("action", Json(action))).await?;
+                send(sender, "action", action).await?;
             }
             AgentStreamEvent::AfterToolCall(call) => {
                 let ok = matches!(call.result.status, strands::types::ToolResultStatus::Success);
                 let done = json!({ "id": call.tool_use.tool_use_id, "ok": ok });
-                sender.send(Event::new("action_done", Json(done))).await?;
+                send(sender, "action_done", done).await?;
 
                 let changed = {
                     let bench = workbench.lock().map_err(|_| laravel::abort(500))?;
@@ -177,9 +176,7 @@ async fn stream_turn(
                 };
                 if let Some((revision, furniture)) = changed {
                     sent_revision = revision;
-                    sender
-                        .send(Event::new("draft", Json(json!({ "furniture": furniture }))))
-                        .await?;
+                    send(sender, "draft", json!({ "furniture": furniture })).await?;
                 }
             }
             _ => {}
@@ -187,16 +184,6 @@ async fn stream_turn(
     }
 
     Ok(Ok(()))
-}
-
-async fn send_error(sender: &Sender, message: &str) -> laravel::Result<()> {
-    sender
-        .send(Event::new("error", Json(json!({ "message": message }))))
-        .await
-}
-
-fn agent_error(error: strands::Error) -> laravel::Error {
-    laravel::abort_with(500, format!("Assistente: {error}"))
 }
 
 /// The chat entries of a saved conversation.

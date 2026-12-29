@@ -1,7 +1,9 @@
 import type { FurniturePart, PartCut } from '@/types'
+import { formatDecimal } from '@/lib/format'
 import { edgeAxis } from '@/engine/doors'
 import { ownBox } from '@/engine/geometry'
 import { cutDepth } from '@/engine/solid'
+import { round } from '@/lib/numbers'
 
 /** Orders of the three axes, and whether each is a rotation (1) or a mirror (-1). */
 const ORDERS = [
@@ -41,13 +43,13 @@ export class AngledCuts {
   get label(): string {
     const ends = this.cuts.filter(c => edgeAxis(c.end).axis === this.lengthAxis)
     const edges = this.cuts.filter(c => edgeAxis(c.end).axis !== this.lengthAxis)
-    const angles = (list: PartCut[]) => [...new Set(list.map(c => `${c.angle_deg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}°`))].join(' e ')
+    const angles = (list: PartCut[]) => [...new Set(list.map(c => `${formatDecimal(c.angle_deg, 1)}°`))].join(' e ')
     const describe = (list: PartCut[], one: string, many: string) => list.length ? [`${list.length === 1 ? `1 ${one}` : `${list.length} ${many}`} a ${angles(list)}`] : []
     const parallel = ends.length === 2 && edgeAxis(ends[0]!.long_side).axis === edgeAxis(ends[1]!.long_side).axis && ends[0]!.long_side !== ends[1]!.long_side
     const short = this.shortSide
 
     return [
-      ...describe(ends, 'ponta', 'pontas').map(text => parallel ? `${text}, paralelas` : short === null ? text : `${text} (lado curto ${short.toLocaleString('pt-BR')} mm)`),
+      ...describe(ends, 'ponta', 'pontas').map(text => parallel ? `${text}, paralelas` : short === null ? text : `${text} (lado curto ${formatDecimal(short)} mm)`),
       ...describe(edges, 'borda', 'bordas'),
     ].join('; ')
   }
@@ -59,7 +61,7 @@ export class AngledCuts {
       return null
 
     const box = ownBox(this.part)
-    return Math.round((Math.max(...this.size) - ends.reduce((sum, c) => sum + cutDepth(box, this.cuts, c), 0)) * 10) / 10
+    return round(Math.max(...this.size) - ends.reduce((sum, c) => sum + cutDepth(box, this.cuts, c), 0))
   }
 
   /** The two ends of a bar as drawn on the cut plan, lying down. */

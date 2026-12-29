@@ -4,15 +4,15 @@
 set -e
 
 if [ "$#" -gt 0 ]; then
-    exec martello-api "$@"
+    exec martellus-api "$@"
 fi
 
-martello-api migrate --force
+martellus-api migrate --force
 
 # A fila envia os e-mails. Corre aqui para não precisar de outro serviço; se cair, volta.
 while :; do
-    martello-api queue:work --max-time=3600 || true
+    martellus-api queue:work --max-time=3600 || true
     sleep 5
 done &
 
-exec martello-api
+exec martellus-api

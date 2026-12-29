@@ -2,7 +2,7 @@ import type { AnalysisInput, Box, Vec3 } from './types'
 import type { FamilyProps, HardwareSize } from '@/domain/standards'
 import type { FasteningSettings, FurniturePart, HardwareKind, JointOverride, Material, Mechanism, PartRole } from '@/types'
 import type { AnalysisSettings, GapSettings } from './settings'
-import { DEFAULT_FASTENING } from '@/domain/furniture'
+import { DEFAULT_FASTENING } from './rules'
 import { MaterialSpec } from '@/domain/material'
 import { Standards } from '@/domain/standards'
 import { center, extent, ownBox, partBox, planeAxes, thicknessAxis, union } from './geometry'
@@ -147,8 +147,4 @@ export function centerOfMass(ctx: Context, withContent: boolean): { kg: number, 
   }
 
   return { kg, at: kg > 0 ? sum.map(v => v / kg) as Vec3 : center(ctx.bounds) }
-}
-
-export function fmt(value: number, digits = 0): string {
-  return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
 }

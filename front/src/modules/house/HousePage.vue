@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { House, Plus } from '@lucide/vue'
 import { useRouter } from 'vue-router'
-import { toast } from 'vue-sonner'
-import { ApiError } from '@/api'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadGate from '@/components/LoadGate.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import HousePreview from '@/modules/house/components/HousePreview.vue'
+import { useAttempt } from '@/composables/useAttempt'
 import { useLoader } from '@/composables/useLoader'
 import { formatDate, formatNumber } from '@/lib/format'
 import { useHousesStore } from '@/stores'
@@ -16,15 +15,13 @@ import { useHousesStore } from '@/stores'
 const router = useRouter()
 const houses = useHousesStore()
 const loader = useLoader(houses.load)
+const { attempt } = useAttempt()
 
-async function createHouse() {
-  try {
+function createHouse() {
+  void attempt('Não foi possível criar a planta.', async () => {
     const created = await houses.create({ name: `Planta ${houses.items.length + 1}`, description: null, rooms: [], walls: [], lights: [], placements: [], objects: [] })
-    router.push(`/montagem/${created.id}`)
-  }
-  catch (error) {
-    toast.error('Não foi possível criar a planta.', { description: ApiError.from(error).describe() })
-  }
+    await router.push(`/montagem/${created.id}`)
+  })
 }
 
 function area(rooms: { width_mm: number, depth_mm: number }[]): number {

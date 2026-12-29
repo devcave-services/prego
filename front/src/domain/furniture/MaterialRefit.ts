@@ -2,16 +2,15 @@ import type { PartAxis } from './geometry'
 import type { Box } from '@/engine'
 import type { FurnitureInput, FurniturePart, Material } from '@/types'
 import { MaterialSpec } from '@/domain/material'
-import { AXES, CONTACT_TOLERANCE_MM, clusters, overlapOn, partBox } from '@/engine/geometry'
+import { AXES, clusters, CONTACT_TOLERANCE_MM, overlapOn, partBox, POSITION, SIZE } from '@/engine/geometry'
 import { isTilted } from '@/engine/rotation'
 import { matchMaterial } from '@/lib/parts'
 import { EndTrim } from './EndTrim'
 import { refitted } from './fixings'
 import { MIN_PART_SIZE_MM, sizeOf, stretchableAxes } from './geometry'
 import { MiterJoin } from './MiterJoin'
+import { round } from '@/lib/numbers'
 
-const SIZE = ['width_mm', 'height_mm', 'depth_mm'] as const
-const POSITION = ['x_mm', 'y_mm', 'z_mm'] as const
 
 /** Gaps up to this are there for a slide or a door to move, and stay as they are; wider ones are just room. */
 const WORKING_GAP_MM = 14
@@ -450,8 +449,4 @@ function solveSymmetric(matrix: Float64Array[], right: Float64Array): Float64Arr
   }
 
   return result
-}
-
-function round(value: number): number {
-  return Math.round(value * 10) / 10
 }

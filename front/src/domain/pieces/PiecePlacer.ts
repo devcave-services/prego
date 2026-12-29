@@ -1,12 +1,12 @@
 import type { PieceTraits, Spot } from './anchors'
 import type { BuildRequest } from '@/api/BuildClient'
-import type { Box, Vec3 } from '@/engine/types'
 import type { Assembly, Build, FurniturePart, JointOverride, Mechanism } from '@/types'
 import { isBuilt } from '@/api/BuildClient'
-import { partBox, union } from '@/engine/geometry'
+import { groupBox, shifted } from '@/domain/furniture/geometry'
 import { PlacementError, spotsFor } from './anchors'
 import { FurnitureSpace } from './FurnitureSpace'
 import { numberedAfter } from './numbering'
+import { round } from '@/lib/numbers'
 
 /** New parts where they go in the furniture, and how far the ones already there have to move. */
 export interface PlacedPiece {
@@ -54,31 +54,19 @@ function settle(spot: Spot, build: Build): Assembly {
   if (!isBuilt(build))
     throw new PlacementError(build.error)
 
-  const offset = spot.at(boundsOf(build.parts))
+  const offset = spot.at(groupBox(build.parts))
 
-  return { ...build, parts: build.parts.map(part => moved(part, offset)) }
+  return { ...build, parts: build.parts.map(part => shifted(part, offset)) }
 }
 
 /** Nothing goes under the floor or into the wall: the furniture moves away from them instead. */
 function makeRoom(placed: Omit<PlacedPiece, 'lifted' | 'shifted'>): PlacedPiece {
-  const { min } = boundsOf(placed.parts)
-  const [lifted, shifted] = [Math.max(0, -min[1]), Math.max(0, -min[2])]
+  const { min } = groupBox(placed.parts)
+  const [up, forward] = [Math.max(0, -min[1]), Math.max(0, -min[2])]
 
-  return { ...placed, parts: placed.parts.map(part => moved(part, [0, lifted, shifted])), lifted, shifted }
-}
-
-function boundsOf(parts: FurniturePart[]): Box {
-  return union(parts.map(partBox)) ?? { min: [0, 0, 0], max: [0, 0, 0] }
-}
-
-function moved(part: FurniturePart, [x, y, z]: Vec3): FurniturePart {
-  return { ...part, x_mm: round(part.x_mm + x), y_mm: round(part.y_mm + y), z_mm: round(part.z_mm + z) }
+  return { ...placed, parts: placed.parts.map(part => shifted(part, [0, up, forward])), lifted: up, shifted: forward }
 }
 
 function atLeastOne(size: number): number {
   return Math.max(1, round(size))
-}
-
-function round(value: number): number {
-  return Math.round(value * 10) / 10
 }

@@ -1,8 +1,7 @@
 import type { Settings } from '@/types'
 import { createSharedComposable, watchDebounced } from '@vueuse/core'
-import { reactive, ref, watch } from 'vue'
-import { toast } from 'vue-sonner'
-import { ApiError } from '@/api'
+import { reactive, watch } from 'vue'
+import { useAttempt } from '@/composables/useAttempt'
 import { useSettingsStore } from '@/stores'
 
 /**
@@ -12,7 +11,7 @@ import { useSettingsStore } from '@/stores'
 export const useSettingsForm = createSharedComposable(() => {
   const settingsStore = useSettingsStore()
   const form = reactive<Settings>({ ...settingsStore.settings })
-  const saving = ref(false)
+  const { busy: saving, attempt } = useAttempt()
 
   watch(() => settingsStore.settings, settings => Object.assign(form, settings))
 
@@ -20,16 +19,7 @@ export const useSettingsForm = createSharedComposable(() => {
     if (JSON.stringify(form) === JSON.stringify(settingsStore.settings))
       return
 
-    saving.value = true
-    try {
-      await settingsStore.update({ ...form })
-    }
-    catch (error) {
-      toast.error('Não foi possível salvar as configurações.', { description: ApiError.from(error).describe() })
-    }
-    finally {
-      saving.value = false
-    }
+    await attempt('Não foi possível salvar as configurações.', () => settingsStore.update({ ...form }))
   }, { debounce: 500, deep: true })
 
   return { form, saving }

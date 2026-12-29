@@ -12,8 +12,8 @@ const pages: PageName[] = ['features', 'plans', 'contact']
   <footer>
     <div class="wrap">
       <div>
-        <span class="brand"><BrandMark /> Martello</span>
-        <p>{{ copy.footer[0] }} <i lang="it">martello</i>{{ copy.footer[1] }}</p>
+        <span class="brand"><BrandMark /> Martellus</span>
+        <p>{{ copy.footer[0] }} <i lang="la">martellus</i>{{ copy.footer[1] }}</p>
       </div>
       <nav :aria-label="copy.nav.menu">
         <a v-for="name in pages" :key="name" :href="path(name)">{{ copy.nav[name as 'features'] }}</a>

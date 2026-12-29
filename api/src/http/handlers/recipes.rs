@@ -2,6 +2,7 @@
 
 use laravel::validation::InvalidInput;
 
+use crate::models::Tenant;
 use crate::services::carpentry::{CarpentryError, Order, Recipe, Supplies};
 
 /// About the space inside a lower cabinet, where most pieces go.
@@ -16,14 +17,15 @@ pub(super) fn check_module(recipe: &Recipe, size: [f64; 3], supplies: &Supplies)
 }
 
 /// Whether a piece fits depends on the furniture, so only its formulas have to work.
-pub(super) fn check_piece(recipe: Option<&Recipe>, supplies: &Supplies) -> laravel::Result<()> {
+pub(super) async fn check_piece(recipe: Option<&Recipe>, tenant: &Tenant) -> laravel::Result<()> {
+    let Some(recipe) = recipe else { return Ok(()) };
     let order = Order {
         host_uid: Some("host".to_owned()),
         ..Order::sized(USUAL_SPACE_MM)
     };
 
-    match recipe.map(|recipe| supplies.sketch(recipe, &order)) {
-        Some(Err(error @ CarpentryError::Formula(_))) => Err(refusal(&error)),
+    match Supplies::of(tenant).await?.sketch(recipe, &order) {
+        Err(error @ CarpentryError::Formula(_)) => Err(refusal(&error)),
         _ => Ok(()),
     }
 }
