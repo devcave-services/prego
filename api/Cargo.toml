@@ -19,7 +19,7 @@ futures-util = "0.3"
 hex = "0.4.3"
 laravel-mcp = { path = "crates/laravel-mcp" }
 laravel-rust = { version = "0.4", default-features = false, features = ["database-postgres", "minijinja"] }
-mimalloc = "0.1"
+mimalloc = "3.7"
 schemars = "1"
 scraper = "0.29"
 serde = { version = "1", features = ["derive"] }
