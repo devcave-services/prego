@@ -1,6 +1,6 @@
-# Prego
+# Martello
 
-**Prego** é um montador de móveis e plantas para a web. A ideia é que qualquer pessoa — marceneiro, arquiteto ou curioso — consiga:
+**Martello** é um montador de móveis e plantas para a web. A ideia é que qualquer pessoa — marceneiro, arquiteto ou curioso — consiga:
 
 1. **Cadastrar os materiais que tem à mão** (chapas de MDF, madeira maciça, tubos e perfis de metal, vidro, ferragens, acabamentos), com o tamanho de cada peça de estoque, preço e quantidade disponível.
 2. **Desenhar móveis** peça por peça em 3D usando esses materiais — ou **gerá-los automaticamente** a partir de alguns parâmetros (estante, armário, mesa…).
@@ -26,6 +26,7 @@
 designeron/
 ├── api/                 # API JSON em Laravel for Rust (ver api/README.md)
 ├── front/               # SPA em Vue + shadcn-vue + three.js (ver front/README.md)
+├── site/                # Site de apresentação em Vue, pré-renderizado, com cenas em 3D (ver site/README.md)
 ├── docker-compose.yml   # PostgreSQL local
 └── README.md
 ```
@@ -53,7 +54,7 @@ npm install
 npm run dev
 ```
 
-Entre com a conta de demonstração **`demo@prego.test`** / **`password`** (criada pelo seeder) ou crie uma conta em `/cadastro`. Uma conta nova ganha a própria empresa, só com o catálogo que vem pronto: **Adicionar dados de exemplo** (no painel ou em Configurações) cria uma oficina de exemplo.
+Entre com a conta de demonstração **`demo@martello.test`** / **`password`** (criada pelo seeder) ou crie uma conta em `/cadastro`. Uma conta nova ganha a própria empresa, só com o catálogo que vem pronto: **Adicionar dados de exemplo** (no painel ou em Configurações) cria uma oficina de exemplo.
 
 Para editar o catálogo que todas as empresas veem, torne-se administrador: `laravel user:admin <seu e-mail>`, em `api/`.
 
@@ -61,12 +62,23 @@ Para usar o **assistente**, crie uma chave no [console da Mistral](https://conso
 
 O Postgres sobe em `127.0.0.1:5432` (usuário, senha e banco `designeron`). Para usar outra porta: `DB_PORT=5433 docker compose up -d` e ajuste o `DATABASE_URL` em `api/.env`.
 
+O site de apresentação é um projeto à parte: `cd site && npm install && npm run dev` abre em `http://127.0.0.1:5174`.
+
+### E-mails
+
+Os convites e a troca de senha saem pelo [Resend](https://resend.com). Sem configurar, nada é enviado: a mensagem vai para o log da API, e o convite continua a aparecer dentro do Martello.
+
+1. No Resend, verifique o domínio do remetente e crie uma chave.
+2. Em `api/.env`: `MAIL_MAILER=resend`, `RESEND_API_KEY=re_…` e `MAIL_FROM_ADDRESS=ola@seu-dominio.com`. O `FRONT_URL` é o endereço do front, para onde os links apontam.
+3. `CONTACT_ADDRESS` recebe as mensagens da página de contato do site.
+4. Em `api/`: `laravel mail:test voce@exemplo.com` envia uma mensagem na hora e mostra o erro, se houver.
+
 ## Módulos
 
 | Módulo | Front (tela) | API |
 | --- | --- | --- |
 | Autenticação | `/login`, `/cadastro` — **integrado à API** | `/api/auth/*` ✅ |
-| Empresa | `/empresa` — pessoas, papéis, convites, nome; a troca de empresa fica no alto do menu | `/api/tenant/*` ✅ · `/api/tenants` ✅ · `/api/received-invitations` ✅ |
+| Empresa | `/configuracoes/empresa` (nome, outras empresas) e `/configuracoes/pessoas` (pessoas, papéis, convites); a troca de empresa fica no alto do menu | `/api/tenant/*` ✅ · `/api/tenants` ✅ · `/api/received-invitations` ✅ |
 | Cadastro de materiais | `/materiais` — tabela, filtros, cadastro/edição em diálogo com **textura**, e **Importar** (link, foto, planilha, documento) | `/api/materials` ✅ · `/api/textures` ✅ · `/api/material-imports` (SSE) ✅ |
 | Cadastro de móveis | `/moveis` — catálogo + **gerar automaticamente** | `/api/furniture` ✅ |
 | Designer de móvel | `/moveis/:id` — editor em tela cheia: peças em 3D (madeira e metal), modelos de peça, juntas e fixações automáticas e editáveis, dobradiças e corrediças que se movem, física em tempo real, análise estrutural, orçamento, **BOM e plano de corte** (CSV e impressão) | (usa `/api/furniture`) |
@@ -76,7 +88,7 @@ O Postgres sobe em `127.0.0.1:5432` (usuário, senha e banco `designeron`). Para
 | Catálogo compartilhado | `/administracao` — módulos, peças, cômodos, ferragens e famílias de material de todas as empresas (só administradores) | `/api/shared/*` ✅ |
 | Modelos 3D | diálogo **Adicionar modelo 3D** nos dois editores — Poly Haven, arquivo próprio (GLB, glTF, OBJ, FBX, STL, ZIP) ou os já guardados | `/api/scene-models` ✅ · `/api/model-library` ✅ |
 | Montagem da casa | `/montagem/:id` — editor em tela cheia: cômodos, portas, janelas e vãos, móveis girados e erguidos, restrições, planta 2D / 3D | `/api/houses` ✅ |
-| Configurações | `/configuracoes` — política de peça maior que o estoque, perda, serra, moeda (qualquer moeda ISO 4217), folgas, cargas, cômodos, dados de exemplo | `/api/settings` ✅ · `/api/room-types` ✅ · `/api/sample-data` ✅ |
+| Configurações | `/configuracoes/<seção>`, no pé do menu — seções na lateral: dados da empresa, pessoas e convites, corte e orçamento (peça maior que o estoque, perda, serra, moeda ISO 4217), folgas e cargas, cômodos, conectar via MCP, aparência | `/api/settings` ✅ · `/api/room-types` ✅ · `/api/sample-data` ✅ |
 
 ## Conceitos do domínio
 
@@ -90,6 +102,8 @@ O Postgres sobe em `127.0.0.1:5432` (usuário, senha e banco `designeron`). Para
 - **Receita** (`recipe`): as peças de um módulo descritas com fórmulas sobre a medida (`"W - 2 * t"`). Só a API monta receitas (`api/src/services/carpentry/`); designer, gerador, assistente e MCP usam o mesmo código.
 - **Fixação padrão** (`fastening`): método para madeira (`screws`, `minifix`, `dowels`) e para metal (`weld`, `bolts`), espaçamentos de parafusos e pregos e distância das pontas. **Ligações personalizadas** (`joint_overrides`): para um par de peças (`key` = `uidA|uidB` em ordem), método, quantidade, diâmetro e comprimento.
 - **Corte em ângulo** (`cuts` da peça): uma ponta ou borda (`end`) serrada a `angle_deg` do corte reto, com o lado `long_side` inteiro. **Unir em 45°** corta e encosta os cantos de um quadro.
+- **Peça inclinada** (`rotation` da peça): graus em torno de X, depois Y, depois Z, pelo centro da caixa da peça. Medidas, posição, cortes, fita e fixações continuam os da peça reta. Giro de 90° não fica em `rotation`: as medidas trocam de eixo. **Ajustar pontas às vizinhas** corta as pontas de uma barra ou chapa inclinada para encostarem rente.
+- **Troca de material**: a peça fica com a espessura ou a seção do material novo e as vizinhas acompanham; as medidas de fora e as folgas não mudam. Vale para uma peça, várias ou o móvel inteiro.
 - **Fixação manual** (`fasteners` da peça): parafuso, parafuso com porca, rebite, solda, prego ou cavilha num ponto exato de uma face; acompanha a peça quando ela se move.
 - **Modelo 3D** (`scene_models`): arquivo importado (guardado como GLB) para decorar. Entra num móvel (`decorations`) ou numa planta (`objects`) e é só visual: fica fora do custo, do BOM, da análise e das restrições.
 - **Fixação do móvel** (`mounting`): `floor` (apoiado no chão, Y = 0), `wall` (suspenso na parede, Z = 0) ou `floor_wall` (chão + anti-tombamento). **Carga** (`load_profile`): `light` ~20, `medium` ~50, `heavy` ~120 kg/m² nas superfícies horizontais.
@@ -173,7 +187,7 @@ O assistente é um agente do [Strands](https://strandsagents.com) rodando **na A
 3. A resposta volta em streaming (Server-Sent Events): o texto, cada ação ("Adicionou 4 peças") e o rascunho novo a cada mudança. O 3D acompanha em tempo real.
 4. Nada é salvo sem você: a resposta inteira vira **um passo de desfazer** (`Ctrl+Z`) e o móvel só vai para o banco quando você salva. A conversa fica guardada por móvel (`assistant_conversations`); **Nova conversa** apaga o histórico, não o móvel.
 
-Configuração em `api/.env`: `MISTRAL_API_KEY` (obrigatória), `MISTRAL_MODEL`, `MISTRAL_MAX_TOKENS`, `MISTRAL_REASONING_EFFORT` e `MISTRAL_BASE_URL`. O limite inclui o raciocínio do modelo, e o `mistral-large-latest` sempre raciocina antes de responder: por isso os padrões são 32768 tokens e raciocínio `low` (deixe `MISTRAL_REASONING_EFFORT=` vazio para modelos que não raciocinam). A Mistral é chamada pela API compatível com OpenAI do Strands; o Prego tira o `stream_options` e manda `max_tokens`, que é o que a Mistral aceita. Quando a Mistral limita a chave (429) ou a rede falha, a API tenta mais 2 vezes, com 2 s e 4 s de espera, e então mostra o erro no chat.
+Configuração em `api/.env`: `MISTRAL_API_KEY` (obrigatória), `MISTRAL_MODEL`, `MISTRAL_MAX_TOKENS`, `MISTRAL_REASONING_EFFORT` e `MISTRAL_BASE_URL`. O limite inclui o raciocínio do modelo, e o `mistral-large-latest` sempre raciocina antes de responder: por isso os padrões são 32768 tokens e raciocínio `low` (deixe `MISTRAL_REASONING_EFFORT=` vazio para modelos que não raciocinam). A Mistral é chamada pela API compatível com OpenAI do Strands; o Martello tira o `stream_options` e manda `max_tokens`, que é o que a Mistral aceita. Quando a Mistral limita a chave (429) ou a rede falha, a API tenta mais 2 vezes, com 2 s e 4 s de espera, e então mostra o erro no chat.
 
 **Limites:** o Strands para Rust ainda é uma prévia (0.1) e a API dele pode mudar. O agente confere geometria, estoque e apoio, mas a análise completa (fixações, flecha, tombamento) roda no front: ela chega ao agente como a lista de problemas do editor a cada mensagem.
 
@@ -198,16 +212,19 @@ Em **Materiais → Importar**, um agente do Strands lê um link, fotos e prints,
 
 ## MCP
 
-A API também é um servidor MCP em `/api/mcp`: Claude Code e outros clientes MCP criam e editam móveis, materiais e plantas da empresa em que a conexão foi criada, e montam módulos prontos (`list_modules`, `build_modules`). Cada ferramenta é um handler anotado com `#[mcp::tool]`. A tela **Conectar via MCP** (`/mcp`) gera o token e dá o passo a passo. Como expor mais ações: [`api/README.md`](api/README.md#mcp).
+A API também é um servidor MCP em `/api/mcp`: Claude Code e outros clientes MCP criam e editam móveis, materiais e plantas da empresa em que a conexão foi criada, e montam módulos prontos (`list_modules`, `build_modules`). Cada ferramenta é um handler anotado com `#[mcp::tool]`. A seção **Conectar via MCP** das Configurações (`/configuracoes/mcp`) gera o token e dá o passo a passo. Como expor mais ações: [`api/README.md`](api/README.md#mcp).
 
 ## Deploy
 
-Cada push na `main` compila duas imagens no GitHub Actions, publica-as no GHCR (`prego-api` e `prego-front`) e chama o webhook do Dokploy (secret `DOKPLOY_WEBHOOK_URL`). O compose de produção é o [`docker-compose.production.yml`](docker-compose.production.yml).
+Cada push na `main` compila três imagens no GitHub Actions, publica-as no GHCR (`prego-api`, `prego-front` e `prego-site`) e chama o webhook do Dokploy (secret `DOKPLOY_WEBHOOK_URL`). O compose de produção é o [`docker-compose.production.yml`](docker-compose.production.yml).
 
 - O domínio aponta para `prego-front`, porta 8080; o nginx encaminha `/api` para a API.
 - Variáveis obrigatórias: `APP_KEY`, `APP_URL` e `DATABASE_URL` (PostgreSQL). Para o assistente, `MISTRAL_API_KEY`.
+- O site tem o domínio dele, no serviço `prego-site`, porta 8080. Defina `SITE_URL` (o endereço do site); "Entrar" e "Criar conta" levam ao `APP_URL`. Sem `SITE_URL` o deploy para e avisa.
+- Para enviar e-mails, defina `MAIL_MAILER=resend`, `RESEND_API_KEY` e `MAIL_FROM_ADDRESS`, e `CONTACT_ADDRESS` para o formulário de contato do site. O container da API também processa a fila; teste com `martello-api mail:test <e-mail>`.
+- O projeto se chamava Prego. Serviços, imagens e volume mantêm `prego-*`: as imagens seguem o nome do repositório no GitHub, e trocar o volume perderia os arquivos enviados.
 - As migrations rodam quando a API inicia. Os seeders não: a conta de demonstração tem senha pública.
-- Administrador do catálogo: no container da API, `prego-api user:admin <e-mail>`.
+- Administrador do catálogo: no container da API, `martello-api user:admin <e-mail>`.
 
 ## Próximos passos sugeridos
 
@@ -215,8 +232,8 @@ Cada push na `main` compila duas imagens no GitHub Actions, publica-as no GHCR (
 2. **Mais módulos** — cantos em L, guarda-roupa com portas de correr, estantes de metal; uma tela que monte a receita sem escrever JSON; furação.
 3. **Editor de planta** — cômodos que não sejam retângulos, portas e janelas em paredes soltas, cotas na planta, arrastar portas e janelas direto no 3D, móveis de canto.
 4. **Renderização** — textura nas paredes, luminárias dentro dos móveis (LED em armário) e renderização no servidor para quem não tem placa de vídeo.
-5. **Contas** — enviar os convites por e-mail e confirmar o endereço de quem se cadastra; recuperação de senha; mensagens de validação em português em todos os formulários (hoje só login/cadastro).
+5. **Contas** — confirmar o endereço de quem se cadastra; mensagens de validação em português em todos os formulários (hoje só login/cadastro).
 6. **Exportações** — a lista de materiais e o plano de corte do móvel já saem em CSV e PDF (impressão); também da casa inteira ou dos móveis escolhidos; falta a exportação do modelo 3D (OBJ/GLB).
-7. **Peças em ângulo livre** — hoje as peças giram de 90° em 90° (caixas alinhadas aos eixos). Mãos-francesas, pernas inclinadas e travessas diagonais pedem rotação livre na peça, com contato, ligações, cotas e corte calculados em caixas orientadas.
+7. **Peças inclinadas** — já giram em qualquer ângulo; falta calcular a flecha de prateleiras inclinadas, guardar a inclinação ao salvar uma peça só na paleta e fazer o assistente reajustar o móvel ao trocar o material, como o designer faz.
 8. **Motor de análise em Rust** — portar `front/src/engine` e `front/src/domain` para um crate compartilhado (API + WASM no front), junto com o plano de corte. Isso também deixa o assistente usar a análise estrutural completa como ferramenta.
 9. **Assistente** — aceitar foto ou esboço do móvel (modelos de visão da Mistral), sugerir trocas de material pelo custo e montar a planta da casa por conversa.

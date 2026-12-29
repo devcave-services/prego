@@ -2,7 +2,8 @@ import type { FurniturePart } from '@/types'
 import type { Context } from './context'
 import type { Axis, Box, Check, Joint } from './types'
 import { centerOfMass, fmt, GRAVITY, roleOf } from './context'
-import { CONTACT_TOLERANCE_MM, extent, thickness, thicknessAxis } from './geometry'
+import { CONTACT_TOLERANCE_MM, extent, facingAxis, ownBox, thickness, thicknessAxis } from './geometry'
+import { isTilted, ownDirection } from './rotation'
 
 /** Serviceability limit for shelves: sag up to span / 250 is not noticed. */
 const SAG_LIMIT = 250
@@ -37,7 +38,7 @@ export function checkHorizontalParts(ctx: Context, joints: Joint[]): Check[] {
     const box = ctx.boxes.get(part.uid)!
     const role = roleOf(ctx, part)
     // Tubes and profiles are frame members, checked as beams and columns in frames.ts...
-    if (ctx.specs.get(part.uid)!.isBar || thicknessAxis(box) !== 1 || role === 'door' || role === 'back' || role === 'drawer')
+    if (ctx.specs.get(part.uid)!.isBar || facingAxis(part) !== 1 || role === 'door' || role === 'back' || role === 'drawer')
       continue
     if (extent(box, 0) < 250 && extent(box, 2) < 250)
       continue
@@ -430,19 +431,31 @@ function braces(ctx: Context, part: FurniturePart): boolean {
   const box = ctx.boxes.get(part.uid)!
   return part.role === 'structure'
     && !ctx.specs.get(part.uid)!.isBar
-    && thicknessAxis(box) === 2
+    && facingAxis(part) === 2
     && extent(box, 0) >= extent(ctx.bounds, 0) * 0.6
     && extent(box, 1) >= extent(ctx.bounds, 1) * 0.5
+}
+
+/** A tilted part running diagonally across a good stretch of the front: it closes the triangle a back would. */
+function isDiagonal(ctx: Context, part: FurniturePart): boolean {
+  if (!isTilted(part))
+    return false
+
+  const box = ownBox(part)
+  const longest = ([0, 1, 2] as Axis[]).reduce((a, b) => (extent(box, b) > extent(box, a) ? b : a))
+  const [x, y] = ownDirection(part, longest).map(d => Math.abs(d) * extent(box, longest)) as [number, number]
+
+  return x >= extent(ctx.bounds, 0) * 0.3 && y >= extent(ctx.bounds, 1) * 0.2
 }
 
 /** Tall carcasses with no back or wall tie can rack into a parallelogram. */
 export function checkRacking(ctx: Context): Check[] {
   const sides = ctx.parts.filter((p) => {
     const box = ctx.boxes.get(p.uid)!
-    return p.role === 'structure' && !ctx.specs.get(p.uid)!.isBar && thicknessAxis(box) === 0 && extent(box, 1) > 400
+    return p.role === 'structure' && !ctx.specs.get(p.uid)!.isBar && facingAxis(p) === 0 && extent(box, 1) > 400
   })
 
-  if (sides.length < 2 || ctx.parts.some(p => p.role === 'back' || braces(ctx, p)))
+  if (sides.length < 2 || ctx.parts.some(p => p.role === 'back' || braces(ctx, p) || isDiagonal(ctx, p)))
     return []
 
   return [{
@@ -451,7 +464,7 @@ export function checkRacking(ctx: Context): Check[] {
     code: 'racking',
     title: 'Sem travamento',
     message: 'Não há fundo: empurrado de lado, o móvel pode "sambar" (deformar em paralelogramo).',
-    hint: 'Adicione um fundo de MDF 3–6 mm pregado (função "Fundo") ou travessas nos cantos de trás.',
+    hint: 'Adicione um fundo de MDF 3–6 mm pregado (função "Fundo") ou travessas nos cantos de trás; uma mão-francesa inclinada também trava.',
     part_uids: sides.map(p => p.uid),
   }]
 }

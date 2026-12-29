@@ -1,10 +1,12 @@
 use laravel::http::{Created, NoContent};
+use laravel::mail;
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 use schemars::JsonSchema;
 
 use crate::http::middleware::Current;
+use crate::mail::InvitationReceived;
 use crate::models::{Invitation, Member, MemberRole, Membership, User};
 
 #[laravel::input]
@@ -34,7 +36,7 @@ pub async fn index(Current(member): Current<Member>) -> laravel::Result<Json<Vec
     Ok(Json(invitations))
 }
 
-/// Invites an address. The answer is the same whether or not it has an account, so nobody can use it to find out.
+/// Invites an address and tells it by e-mail. The answer is the same whether or not it has an account, so nobody can use it to find out.
 pub async fn store(
     Current(member): Current<Member>,
     Valid(input): Valid<InvitationInput>,
@@ -55,6 +57,8 @@ pub async fn store(
         role: input.role,
     })
     .await?;
+    let message = InvitationReceived::new(&invitation, &member).await?;
+    mail::to(invitation.email.as_str()).queue(message).await?;
 
     Ok(Created(invitation))
 }

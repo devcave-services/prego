@@ -679,6 +679,7 @@ export interface Param {
 
 /**
  * A rectangular panel or board, sized along X/Y/Z and placed by its minimum corner (the furniture's front faces +Z).
+ * `rotation` then turns it about its own centre; sizes, cuts, edges and fasteners stay the ones from before the turn.
  * The furniture input checks that `material_id` is one of the user's materials, since only it knows the user.
  */
 export interface Part {
@@ -692,6 +693,8 @@ export interface Part {
   x_mm: number
   y_mm: number
   z_mm: number
+  /** How the part is turned about its own centre, for angles other than 90°: a brace at 45°, splayed legs… */
+  rotation: PartRotation
   /** Edges finished with tape. Sizes are the finished ones: the cut plan takes off the tape's thickness. */
   banded_edges: HingeEdge[]
   /** Ends or edges cut at an angle, one cut per side. Sizes stay the ones before the cut, from long point to long point. */
@@ -738,6 +741,16 @@ export interface PartModule {
 
 /** What a part does in the furniture; the front-end uses it to pick fasteners (hinges for doors, pins for adjustable shelves…). */
 export type PartRole = 'structure' | 'shelf' | 'adjustable_shelf' | 'back' | 'door' | 'drawer_front' | 'drawer'
+
+/**
+ * Degrees about the furniture's axes, counterclockwise seen from the tip of each: first X, then Y, then Z. All zero
+ * for a part along the axes; quarter turns swap the part's sizes instead.
+ */
+export interface PartRotation {
+  x_deg: number
+  y_deg: number
+  z_deg: number
+}
 
 /** A reusable part recipe for the designer's "add part" menu. Empty sizes and material are taken from the furniture. */
 export interface PartTemplate {

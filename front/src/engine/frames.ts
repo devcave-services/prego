@@ -3,7 +3,8 @@ import type { Axis, Box, Check, Joint } from './types'
 import type { CrossSection, MaterialSpec } from '@/domain/material'
 import type { FurniturePart } from '@/types'
 import { fmt, GRAVITY } from './context'
-import { CONTACT_TOLERANCE_MM, extent } from './geometry'
+import { CONTACT_TOLERANCE_MM, extent, ownBox } from './geometry'
+import { isTilted, ownDirection } from './rotation'
 
 /** Steel frames are stiffer than shelves are allowed to be: span / 300. */
 const BEAM_SAG_LIMIT = 300
@@ -18,29 +19,45 @@ const UNEVEN_SHARE = 1.5
 const MAX_SLENDERNESS = 200
 /** Below this length a bar is a stub or a block, not worth a beam check. */
 const MIN_BEAM_MM = 300
+/** A leg may lean up to here (~45°) and still be one: past it, the bar is a brace. */
+const LEAST_UPRIGHT = 0.7
 
 /**
  * A tube or profile part as a structural member: lying down it is a beam (a
- * rail under a top), standing up it is a column (a leg).
+ * rail under a top), standing up it is a column (a leg), even leaning a little.
+ * Braces are neither: they only push or pull, and no check here is about them.
  */
 class FrameMember {
   readonly part: FurniturePart
+  /** Its own box, before it's tilted. */
   readonly box: Box
+  /** Height of its upper end. */
+  readonly top: number
   readonly spec: MaterialSpec
   /** Axis the bar runs along. */
   readonly axis: Axis
   readonly length: number
+  /** How much of its length goes up: 1 standing, 0 lying down. */
+  readonly rise: number
 
   constructor(ctx: Context, part: FurniturePart) {
     this.part = part
-    this.box = ctx.boxes.get(part.uid)!
+    this.box = ownBox(part)
+    this.top = ctx.boxes.get(part.uid)!.max[1]
     this.spec = ctx.specs.get(part.uid)!
     this.axis = ([0, 1, 2] as Axis[]).reduce((a, b) => (extent(this.box, b) > extent(this.box, a) ? b : a))
     this.length = extent(this.box, this.axis)
+    this.rise = Math.abs(ownDirection(part, this.axis)[1])
   }
 
   get vertical(): boolean {
-    return this.axis === 1
+    return this.rise >= LEAST_UPRIGHT
+  }
+
+  /** Lying level and square on, turned at most about the vertical. */
+  get level(): boolean {
+    const { x_deg = 0, z_deg = 0 } = isTilted(this.part) ? this.part.rotation : {}
+    return this.axis !== 1 && x_deg === 0 && z_deg === 0
   }
 
   get name(): string {
@@ -55,7 +72,8 @@ class FrameMember {
 
   /** Section of a column; it buckles about its weaker axis. */
   columnSection(): { section: CrossSection, inertia: number } {
-    const section = this.spec.memberSection(extent(this.box, 0), extent(this.box, 2))
+    const [u, v] = ([0, 1, 2] as Axis[]).filter(a => a !== this.axis) as [Axis, Axis]
+    const section = this.spec.memberSection(extent(this.box, u), extent(this.box, v))
     return { section, inertia: Math.min(section.inertia(), section.rotated().inertia()) }
   }
 
@@ -86,7 +104,7 @@ export function checkFrames(ctx: Context, joints: Joint[]): Check[] {
   const checks: Check[] = []
 
   for (const member of members) {
-    if (!member.vertical && !floorBearing.has(member.part.uid) && member.length >= MIN_BEAM_MM)
+    if (member.level && !floorBearing.has(member.part.uid) && member.length >= MIN_BEAM_MM)
       checks.push(...beamChecks(ctx, member, loads.get(member.part.uid) ?? 0))
   }
 
@@ -94,7 +112,7 @@ export function checkFrames(ctx: Context, joints: Joint[]): Check[] {
     // Every part on the floor shares the furniture's weight; the legs get their part of it...
     const perSupport = (totalN / floorBearing.size) * UNEVEN_SHARE
     for (const column of columns)
-      checks.push(...columnChecks(joints, column, perSupport))
+      checks.push(...columnChecks(joints, column, perSupport / column.rise))
   }
 
   return checks
@@ -243,5 +261,5 @@ function columnChecks(joints: Joint[], column: FrameMember, loadN: number): Chec
 
 /** Whether a contact patch sits at the upper end of a vertical member. */
 function touchesTop(member: FrameMember, patch: Box): boolean {
-  return patch.max[1] >= member.box.max[1] - Math.max(60, member.length * 0.15)
+  return patch.max[1] >= member.top - Math.max(60, member.length * 0.15)
 }

@@ -2,7 +2,8 @@ import type { FurniturePart, HingeEdge, Material } from '@/types'
 import { MaterialSpec } from '@/domain/material'
 import { fastenerPoint, onFace, refitted } from '@/domain/furniture/fixings'
 import { edgeAxis } from '@/engine/doors'
-import { partBox } from '@/engine/geometry'
+import { ownBox, partBox, union } from '@/engine/geometry'
+import { isTilted, middleOf, NO_ROTATION, toFurniture, untilted } from '@/engine/rotation'
 import { uid } from '@/lib/format'
 
 type Axis = 'width_mm' | 'height_mm' | 'depth_mm'
@@ -66,6 +67,19 @@ export function piecesToCompose(cut: CutSize, stock: StockSize): { along: number
  * (the "emenda" a joiner would make).
  */
 export function splitToFitStock(part: FurniturePart, material: Material): FurniturePart[] {
+  const pieces = splitFlat(untilted(part), material)
+  if (!isTilted(part))
+    return pieces
+
+  // Laid out in the part's own frame, the pieces then go where the tilted part has them...
+  return pieces.map((piece) => {
+    const from = middleOf(piece)
+    const [x, y, z] = toFurniture(part, from).map((value, a) => value - from[a]!) as [number, number, number]
+    return { ...piece, rotation: part.rotation, x_mm: round(piece.x_mm + x), y_mm: round(piece.y_mm + y), z_mm: round(piece.z_mm + z) }
+  })
+}
+
+function splitFlat(part: FurniturePart, material: Material): FurniturePart[] {
   const spec = MaterialSpec.of(material)
   if (spec.isBar)
     return splitBar(part, spec.barLength)
@@ -120,10 +134,10 @@ function splitBar(part: FurniturePart, barLength: number | null): FurniturePart[
 
 /** A piece keeps the angled cuts and the fasteners of the part only where it includes those ends and spots. */
 function asPieceOf(part: FurniturePart, piece: FurniturePart): FurniturePart {
-  const { min, max } = partBox(piece)
+  const { min, max } = ownBox(piece)
   const reaches = (face: HingeEdge) => {
     const { axis, side } = edgeAxis(face)
-    const outer = partBox(part)
+    const outer = ownBox(part)
     return Math.abs(side === 1 ? max[axis] - outer.max[axis] : min[axis] - outer.min[axis]) < 0.5
   }
 
@@ -188,28 +202,16 @@ export function matchMaterial(part: FurniturePart, material: Material): Furnitur
 }
 
 export function boundingBox(parts: FurniturePart[]): { width_mm: number, height_mm: number, depth_mm: number } {
-  if (!parts.length)
-    return { width_mm: 0, height_mm: 0, depth_mm: 0 }
+  const box = union(parts.map(partBox))
+  const [width_mm, height_mm, depth_mm] = box ? box.max.map((max, a) => round(max - box.min[a]!)) as [number, number, number] : [0, 0, 0]
 
-  const min = { x: Infinity, y: Infinity, z: Infinity }
-  const max = { x: -Infinity, y: -Infinity, z: -Infinity }
-
-  for (const p of parts) {
-    min.x = Math.min(min.x, p.x_mm)
-    min.y = Math.min(min.y, p.y_mm)
-    min.z = Math.min(min.z, p.z_mm)
-    max.x = Math.max(max.x, p.x_mm + p.width_mm)
-    max.y = Math.max(max.y, p.y_mm + p.height_mm)
-    max.z = Math.max(max.z, p.z_mm + p.depth_mm)
-  }
-
-  return { width_mm: round(max.x - min.x), height_mm: round(max.y - min.y), depth_mm: round(max.z - min.z) }
+  return { width_mm, height_mm, depth_mm }
 }
 
-type PartDefaults = 'uid' | 'role' | 'banded_edges' | 'cuts' | 'fasteners' | 'module'
+type PartDefaults = 'uid' | 'role' | 'rotation' | 'banded_edges' | 'cuts' | 'fasteners' | 'module'
 
 export function makePart(fields: Omit<FurniturePart, PartDefaults> & Partial<Pick<FurniturePart, PartDefaults>>): FurniturePart {
-  return { uid: uid(), role: 'structure', banded_edges: [], cuts: [], fasteners: [], module: null, ...fields }
+  return { uid: uid(), role: 'structure', rotation: NO_ROTATION, banded_edges: [], cuts: [], fasteners: [], module: null, ...fields }
 }
 
 /** A copy `offset` mm to the right; copying a copy doesn't pile up "(cópia)". */

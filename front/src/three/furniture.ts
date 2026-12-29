@@ -4,6 +4,7 @@ import type { SurfaceMaps } from './surfaces'
 import type { ViewportPalette } from './theme'
 import type { Furniture, FurniturePart, Material } from '@/types'
 import * as THREE from 'three'
+import { quaternionOf } from '@/engine/rotation'
 import { isTextured, MaterialSpec, textureWidth } from '@/domain/material'
 import { disposeObject } from './dispose'
 import { models, syncSceneObjects } from './models'
@@ -165,14 +166,14 @@ export function posePartMeshes(group: THREE.Group, transforms: Map<string, Rigid
     )
     const tr = transforms.get(part.uid)
 
+    child.quaternion.set(...quaternionOf(part.rotation))
     if (!tr) {
-      child.quaternion.identity()
       child.position.copy(rest)
       continue
     }
 
     rotation.set(...tr.q)
-    child.quaternion.copy(rotation)
+    child.quaternion.premultiply(rotation)
     child.position.copy(rest.applyQuaternion(rotation)).add(new THREE.Vector3(mm(tr.t[0]), mm(tr.t[1]), mm(tr.t[2])))
   }
 }
@@ -221,6 +222,7 @@ function updatePartMesh(mesh: THREE.Mesh, part: FurniturePart, material: Materia
   setShape(mesh, part, spec, material)
   mesh.scale.set(w, h, d)
   mesh.position.set(mm(part.x_mm) + w / 2, mm(part.y_mm) + h / 2, mm(part.z_mm) + d / 2)
+  mesh.quaternion.set(...quaternionOf(part.rotation))
   mesh.userData.part = part
 
   const meshMaterial = mesh.material as THREE.MeshStandardMaterial

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FurnitureInput, LoadProfile, Material } from '@/types'
-import { Bolt, Home, Package, Plus, Tag, X } from '@lucide/vue'
+import { Bolt, Home, Layers, Package, Plus, Tag, X } from '@lucide/vue'
 import { computed } from 'vue'
 import NumberField from '@/components/NumberField.vue'
 import IconToggleGroup from '@/components/editor/IconToggleGroup.vue'
@@ -9,6 +9,7 @@ import OptionPicker from '@/components/editor/OptionPicker.vue'
 import PropertyField from '@/components/editor/PropertyField.vue'
 import FasteningDefaults from '@/modules/furniture/components/FasteningDefaults.vue'
 import MaterialPicker from '@/modules/furniture/components/MaterialPicker.vue'
+import UsedMaterials from '@/modules/furniture/components/UsedMaterials.vue'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDims, formatNumber, loadProfileLabels, mountingHints, mountingLabels } from '@/lib/format'
@@ -17,6 +18,8 @@ import { boundingBox } from '@/lib/parts'
 
 /** The furniture as a whole: category, how it is installed, its default joinery and loose hardware. */
 const props = defineProps<{
+  /** What parts can be made of. */
+  materials: Material[]
   accessoryMaterials: Material[]
   /** Joints set by hand (see the joint editor). */
   overridden: number
@@ -27,7 +30,11 @@ const props = defineProps<{
   isModule: boolean
 }>()
 
-const emit = defineEmits<{ clearOverrides: [] }>()
+const emit = defineEmits<{
+  clearOverrides: []
+  /** Every part made of a material goes to another. */
+  swapMaterial: [from: number, to: number]
+}>()
 
 const furniture = defineModel<FurnitureInput>({ required: true })
 
@@ -62,6 +69,10 @@ function addAccessory() {
       <p class="text-muted-foreground text-[11px]">
         O nome fica na barra de cima. As medidas totais vêm das peças.<template v-if="isModule"> A seção e os cômodos mudam na página Módulos.</template>
       </p>
+    </InspectorSection>
+
+    <InspectorSection v-if="furniture.parts.length" id="furniture-materials" title="Materiais das peças" :icon="Layers">
+      <UsedMaterials :parts="furniture.parts" :materials="materials" :currency="currency" @swap="(from, to) => emit('swapMaterial', from, to)" />
     </InspectorSection>
 
     <InspectorSection id="furniture-install" title="Instalação" :icon="Home" :summary="mountingLabels[furniture.mounting]">

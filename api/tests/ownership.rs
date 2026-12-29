@@ -1,7 +1,8 @@
 mod support;
 
 use app::models::{
-    Furniture, FurnitureCategory, FurnitureModule, House, Material, Member, Part, PartRole, PartTemplate, new_key,
+    Furniture, FurnitureCategory, FurnitureModule, House, Material, Member, Part, PartRole, PartRotation, PartTemplate,
+    new_key,
 };
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -306,6 +307,7 @@ async fn deleting_a_material_ignores_other_users_furniture(app: Application) -> 
             y_mm: 0.0,
             z_mm: 0.0,
             banded_edges: vec![],
+            rotation: PartRotation::default(),
             cuts: vec![],
             fasteners: vec![],
             module: None,

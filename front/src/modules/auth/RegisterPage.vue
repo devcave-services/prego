@@ -8,13 +8,13 @@ import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/stores/auth'
 import AuthCard from '@/components/AuthCard.vue'
 import AuthField from './components/AuthField.vue'
-import { redirectTarget, useAuthForm } from './useAuthForm'
+import { emailFrom, redirectTarget, useAuthForm } from './useAuthForm'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const form = reactive({ name: '', tenant_name: '', email: '', password: '', password_confirmation: '' })
+const form = reactive({ name: '', tenant_name: '', email: emailFrom(route), password: '', password_confirmation: '' })
 const { errors, message, submitting, submit } = useAuthForm<keyof typeof form>()
 
 async function register() {

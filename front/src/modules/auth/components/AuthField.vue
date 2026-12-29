@@ -8,6 +8,7 @@ defineProps<{
   type?: string
   autocomplete?: string
   error?: string
+  readonly?: boolean
 }>()
 
 const model = defineModel<string>({ required: true })
@@ -16,12 +17,16 @@ const id = useId()
 
 <template>
   <div class="grid gap-2">
-    <Label :for="id">{{ label }}</Label>
+    <div class="flex items-baseline justify-between gap-2">
+      <Label :for="id">{{ label }}</Label>
+      <slot name="hint" />
+    </div>
     <Input
       :id="id"
       v-model="model"
       :type="type ?? 'text'"
       :autocomplete="autocomplete"
+      :readonly="readonly"
       :aria-invalid="error ? true : undefined"
       :aria-describedby="error ? `${id}-error` : undefined"
     />

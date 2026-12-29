@@ -1,12 +1,13 @@
 import type { FurniturePart, PartFastener } from '@/types'
 import { describe, expect, it } from 'vitest'
-import { FurnitureDocument, jointKey, MiterJoin, quarterTurn, refitted } from '@/domain/furniture'
+import { FurnitureDocument, jointKey, MiterJoin, refitted, rotated } from '@/domain/furniture'
 import { AngledCuts } from '@/domain/production'
 import { makePart } from '@/lib/parts'
 import { MDF_WHITE_15, materialsSeed, TUBE_30 } from '@/test/fixtures/materials'
 import { analysisSeed } from '@/test/fixtures/settings'
 import { findContacts } from './geometry'
 import { analyzeFurniture, PartSolid } from './index'
+import { aboutAxis } from './rotation'
 
 const materials = new Map(materialsSeed.map(m => [m.id, m]))
 
@@ -105,8 +106,8 @@ describe('cuts and fasteners follow the part', () => {
   })
 
   it('turns them four times back to where they were', () => {
-    const once = quarterTurn(tube, 2)
-    const back = [0, 1, 2].reduce(p => quarterTurn(p, 2), once)
+    const once = rotated(tube, aboutAxis(2, 90))
+    const back = [0, 1, 2].reduce(p => rotated(p, aboutAxis(2, 90)), once)
 
     expect(once.cuts[0]!.end).not.toBe('right')
     expect(once.fasteners[0]!.face).toBe('front')
@@ -115,7 +116,7 @@ describe('cuts and fasteners follow the part', () => {
   })
 
   it('moves the fastener to the matching face', () => {
-    expect(quarterTurn(tube, 1).fasteners[0]!.face).toMatch(/left|right/)
+    expect(rotated(tube, aboutAxis(1, 90)).fasteners[0]!.face).toMatch(/left|right/)
   })
 })
 

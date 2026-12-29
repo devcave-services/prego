@@ -4,7 +4,7 @@ mod support;
 
 use app::models::{FurnitureModule, Part, PartTemplate};
 use app::services::carpentry::{Order, Supplies};
-use app::support::geometry::{Bounds, kept_apart_by_cuts};
+use app::support::geometry::{Bounds, collide, meet};
 use laravel::testing::prelude::*;
 
 const TOLERANCE_MM: f64 = 0.15;
@@ -12,10 +12,9 @@ const TOLERANCE_MM: f64 = 0.15;
 fn check(name: &str, parts: &[Part]) {
     assert!(!parts.is_empty(), "{name}: no parts");
     for (index, part) in parts.iter().enumerate() {
-        let bounds = Bounds::of(part);
         for other in &parts[index + 1..] {
             assert!(
-                !bounds.penetrates(&Bounds::of(other), TOLERANCE_MM) || kept_apart_by_cuts(part, other, TOLERANCE_MM),
+                !collide(part, other, TOLERANCE_MM),
                 "{name}: \"{}\" goes through \"{}\"",
                 part.name,
                 other.name
@@ -25,7 +24,7 @@ fn check(name: &str, parts: &[Part]) {
             parts.len() == 1
                 || parts
                     .iter()
-                    .any(|other| other.uid != part.uid && bounds.touches(&Bounds::of(other), 1.0))
+                    .any(|other| other.uid != part.uid && meet(part, other, 1.0))
                 || part.module.is_some(),
             "{name}: \"{}\" touches nothing",
             part.name

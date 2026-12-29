@@ -1,5 +1,6 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::hash::PasswordHash;
+use laravel::mail::Address;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use schemars::JsonSchema;
@@ -23,6 +24,12 @@ pub struct User {
     pub created_at: Timestamp,
     #[schemars(with = "String")]
     pub updated_at: Timestamp,
+}
+
+impl From<&User> for Address {
+    fn from(user: &User) -> Self {
+        Self::new(&user.email).with_name(&user.name)
+    }
 }
 
 #[factory(User)]

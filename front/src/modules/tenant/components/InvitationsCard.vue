@@ -17,8 +17,12 @@ import { useTenantActions } from '@/modules/tenant/useTenantActions'
 const { busy, attempt } = useTenantActions()
 
 const invitations = ref<Invitation[]>([])
+/** Without it, whoever invites has to pass the word on. */
+const sendsMail = ref(true)
 const loader = useLoader(async () => {
-  invitations.value = await api.tenant.invitations()
+  const [waiting, mail] = await Promise.all([api.tenant.invitations(), api.mail.status()])
+  invitations.value = waiting
+  sendsMail.value = mail.configured
 })
 
 const email = ref('')
@@ -30,7 +34,7 @@ function invite() {
     invitations.value.push(sent)
     email.value = ''
 
-    return `Convite para ${sent.email} criado.`
+    return sendsMail.value ? `Convite enviado para ${sent.email}.` : `Convite para ${sent.email} criado. Avise a pessoa.`
   })
 }
 
@@ -49,7 +53,12 @@ function cancel(invitation: Invitation) {
     <CardHeader>
       <CardTitle>Convites</CardTitle>
       <CardDescription>
-        O convite aparece para a pessoa quando ela entra no Prego com este e-mail. Nenhuma mensagem é enviada, então avise-a.
+        <template v-if="sendsMail">
+          A pessoa recebe um e-mail com o link, e o convite aparece quando ela entra no Martello com este endereço.
+        </template>
+        <template v-else>
+          O convite aparece para a pessoa quando ela entra no Martello com este e-mail. O envio de mensagens está desligado, então avise-a.
+        </template>
       </CardDescription>
     </CardHeader>
     <CardContent class="grid gap-4">

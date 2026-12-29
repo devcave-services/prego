@@ -118,3 +118,11 @@ export type MaterialImportEvent =
   | { type: 'warning', message: string, blocked: boolean }
   | { type: 'done' }
   | { type: 'error', message: string }
+
+/** `token` and `email` come from the link in the e-mail. */
+export interface PasswordResetInput {
+  token: string
+  email: string
+  password: string
+  password_confirmation: string
+}

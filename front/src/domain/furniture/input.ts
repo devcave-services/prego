@@ -1,4 +1,6 @@
 import type { FasteningSettings, FurnitureInput } from '@/types'
+import { NO_ROTATION } from '@/engine/rotation'
+import { settled } from './geometry'
 
 export const DEFAULT_FASTENING: FasteningSettings = {
   wood_method: 'screws',
@@ -28,13 +30,16 @@ export function blankFurniture(): FurnitureInput {
   }
 }
 
-/** Fills the fields older records (and generated drafts) may lack, so editors and the engine can rely on them. */
+/**
+ * Fills the fields older records (and generated drafts) may lack, so editors and
+ * the engine can rely on them. Parts turned by a right angle get their sizes swapped instead.
+ */
 export function normalizeFurniture<T extends FurnitureInput>(furniture: T): T {
   return {
     ...furniture,
     mounting: furniture.mounting ?? 'floor',
     load_profile: furniture.load_profile ?? 'medium',
-    parts: furniture.parts.map(p => ({ ...p, role: p.role ?? 'structure', banded_edges: p.banded_edges ?? [], cuts: p.cuts ?? [], fasteners: p.fasteners ?? [], module: p.module ?? null })),
+    parts: furniture.parts.map(p => settled({ ...p, role: p.role ?? 'structure', rotation: p.rotation ?? NO_ROTATION, banded_edges: p.banded_edges ?? [], cuts: p.cuts ?? [], fasteners: p.fasteners ?? [], module: p.module ?? null })),
     mechanisms: (furniture.mechanisms ?? []).map(m => ({ ...m, clearance_mm: m.clearance_mm ?? null })),
     accessories: furniture.accessories ?? [],
     fastening: { ...DEFAULT_FASTENING, ...furniture.fastening },

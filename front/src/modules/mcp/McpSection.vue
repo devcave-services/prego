@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import type { ApiToken } from '@/types'
-import { KeyRound, Loader2, Plug, Trash2 } from '@lucide/vue'
+import { KeyRound, Loader2, Trash2 } from '@lucide/vue'
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { api, ApiError } from '@/api'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import LoadGate from '@/components/LoadGate.vue'
-import PageHeader from '@/components/PageHeader.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -70,9 +69,7 @@ async function revoke() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
-    <PageHeader title="Conectar via MCP" :icon="Plug" tone="secondary" description="Deixe o Claude Code, o Cursor ou outro assistente criar móveis e plantas na sua empresa." />
-
+  <div class="space-y-6">
     <Card>
       <CardHeader>
         <CardTitle>1. Gere um token</CardTitle>
@@ -89,7 +86,7 @@ async function revoke() {
           </Button>
         </form>
         <p v-if="token" class="text-sm text-amber-700 dark:text-amber-400" role="status" data-testid="mcp-created">
-          Token criado e já incluído no passo 2. Copie agora: ele não aparece de novo depois que você sair desta página.
+          Token criado e já incluído no passo 2. Copie agora: ele não aparece de novo depois que você sair desta seção.
         </p>
       </CardContent>
     </Card>
@@ -135,7 +132,7 @@ async function revoke() {
           </li>
         </ul>
         <p class="text-muted-foreground mt-3 text-sm">
-          Recarregue a tela do Prego para ver o que ele criou. A API precisa estar rodando em <code class="text-xs">{{ url }}</code>.
+          Recarregue a tela do Martello para ver o que ele criou. A API precisa estar rodando em <code class="text-xs">{{ url }}</code>.
         </p>
       </CardContent>
     </Card>

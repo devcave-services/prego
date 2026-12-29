@@ -1,4 +1,5 @@
 import type { HingeEdge, FurniturePart, PartFastener } from '@/types'
+import { ownDirection, toFurniture, toOwnFrame } from '@/engine/rotation'
 
 /** Where a fastener put by hand sits on its part, in the coordinates of the furniture and back. */
 
@@ -35,21 +36,20 @@ export function fastenerPoint(part: FurniturePart, fastener: Pick<PartFastener, 
   if (side === 1)
     point[axis] += part[SIZE[axis]]
 
-  return point
+  return toFurniture(part, point)
 }
 
-/** Which way the fastener is driven. */
-export function fastenerDirection(face: HingeEdge): Triple {
+/** Which way a fastener on this face of the part is driven. */
+export function fastenerDirection(part: FurniturePart, face: HingeEdge): Triple {
   const [axis, side] = AXIS[face]
-  const direction: Triple = [0, 0, 0]
-  direction[axis] = -side
 
-  return direction
+  return ownDirection(part, axis, -side as 1 | -1)
 }
 
 /** The position on this face of a point in furniture millimetres, kept on the part. */
 export function onFace(part: FurniturePart, face: HingeEdge, point: readonly number[]): { u_mm: number, v_mm: number } {
-  const [u, v] = faceAxes(face).map(a => round(clamp(point[a]! - part[POSITION[a]], part[SIZE[a]]))) as [number, number]
+  const own = toOwnFrame(part, point as Triple)
+  const [u, v] = faceAxes(face).map(a => round(clamp(own[a]! - part[POSITION[a]], part[SIZE[a]]))) as [number, number]
 
   return { u_mm: u, v_mm: v }
 }
@@ -78,7 +78,7 @@ export function refitted(before: FurniturePart, after: FurniturePart): Furniture
   }
 }
 
-/** The fasteners after the part turned about its centre into `after`; `matrix` is a row-major quarter rotation. */
+/** The fasteners after the part (not tilted) turned about its centre into `after`; `matrix` is a row-major quarter rotation. */
 export function turnedFasteners(before: FurniturePart, after: FurniturePart, matrix: readonly number[]): PartFastener[] {
   const turn = (v: Triple) => [0, 1, 2].map(row => [0, 1, 2].reduce((sum, col) => sum + Math.round(matrix[row * 3 + col] ?? 0) * v[col]!, 0)) as Triple
   const centre = (part: FurniturePart) => [0, 1, 2].map(a => part[POSITION[a]!] + part[SIZE[a]!] / 2) as Triple
@@ -86,7 +86,7 @@ export function turnedFasteners(before: FurniturePart, after: FurniturePart, mat
 
   return (before.fasteners ?? []).map((f) => {
     const point = turn(fastenerPoint(before, f).map((value, a) => value - from[a]!) as Triple).map((value, a) => value + to[a]!)
-    const out = turn(fastenerDirection(f.face)).map(value => -value)
+    const out = turn(fastenerDirection(before, f.face)).map(value => -value)
     const axis = out.findIndex(value => value !== 0)
     const face = faceName(axis, out[axis]!)
 

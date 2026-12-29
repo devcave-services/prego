@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{
     Accessory, Entry, Fastening, FurnitureCategory, FurnitureModule, HingeEdge, JointOverride, LoadProfile, Material,
-    MaterialKind, Mechanism, MechanismKind, Mounting, Part, PartCut, PartModule, PartRole, SceneObject,
+    MaterialKind, Mechanism, MechanismKind, Mounting, Part, PartCut, PartModule, PartRole, PartRotation, SceneObject,
 };
 use crate::services::carpentry::{Assembly, KitChoice, Order, Supplies, slide_for};
 use crate::support::geometry::{Bounds, round};
@@ -84,6 +84,7 @@ pub struct PartSpec {
     pub material_id: i64,
     pub size: [f64; 3],
     pub position: [f64; 3],
+    pub rotation: PartRotation,
     pub banded_edges: Vec<HingeEdge>,
     pub cuts: Vec<PartCut>,
 }
@@ -96,6 +97,7 @@ pub struct PartPatch {
     pub material_id: Option<i64>,
     pub size: [Option<f64>; 3],
     pub position: [Option<f64>; 3],
+    pub rotation: Option<PartRotation>,
     pub banded_edges: Option<Vec<HingeEdge>>,
     pub cuts: Option<Vec<PartCut>>,
 }
@@ -470,6 +472,7 @@ impl Workbench {
             x_mm: position[0],
             y_mm: position[1],
             z_mm: position[2],
+            rotation: check_rotation(spec.rotation)?,
             banded_edges: check_edges(spec.banded_edges)?,
             cuts: check_cuts(spec.cuts)?,
             fasteners: Vec::new(),
@@ -487,6 +490,9 @@ impl Workbench {
         if let Some(material_id) = patch.material_id {
             self.check_material(material_id)?;
             part.material_id = material_id;
+        }
+        if let Some(rotation) = patch.rotation {
+            part.rotation = check_rotation(rotation)?;
         }
         if let Some(edges) = patch.banded_edges {
             part.banded_edges = check_edges(edges)?;
@@ -616,6 +622,16 @@ fn check_cuts(cuts: Vec<PartCut>) -> Result<Vec<PartCut>, DraftError> {
         return Err(DraftError::new("O ângulo do corte deve ficar entre 1 e 80 graus."));
     }
     Ok(cuts)
+}
+
+fn check_rotation(rotation: PartRotation) -> Result<PartRotation, DraftError> {
+    let angles = [rotation.x_deg, rotation.y_deg, rotation.z_deg];
+    if angles.iter().any(|angle| !(-180.0..=180.0).contains(angle)) {
+        return Err(DraftError::new(
+            "Os ângulos de rotation devem ficar entre -180 e 180 graus.",
+        ));
+    }
+    Ok(rotation)
 }
 
 fn check_position(value: f64) -> Result<f64, DraftError> {

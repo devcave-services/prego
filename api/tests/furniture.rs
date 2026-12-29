@@ -443,6 +443,31 @@ async fn parts_keep_their_angled_cuts_and_manual_fasteners(app: Application) -> 
 }
 
 #[laravel::test]
+async fn parts_can_be_turned_to_any_angle(app: Application) -> laravel::Result<()> {
+    let member = support::member().await?;
+    let mdf = support::mdf_sheet(&member).await?;
+    let turned = |rotation: serde_json::Value| {
+        let mut furniture = mitred_corner(mdf.id, json!([]), json!([]));
+        furniture["parts"][0]["rotation"] = rotation;
+        app.post("/api/furniture").acting_as(&member.user).json(furniture)
+    };
+
+    turned(json!({ "z_deg": 37.5 }))
+        .await
+        .assert_created()
+        .assert_json(json!({ "parts": [
+            { "rotation": { "x_deg": 0.0, "y_deg": 0.0, "z_deg": 37.5 } },
+            { "rotation": { "x_deg": 0.0, "y_deg": 0.0, "z_deg": 0.0 } },
+        ] }));
+    turned(json!({ "x_deg": 270 }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["parts.0.rotation.x_deg"]);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn cuts_must_make_sense_on_the_part(app: Application) -> laravel::Result<()> {
     let member = support::member().await?;
     let mdf = support::mdf_sheet(&member).await?;

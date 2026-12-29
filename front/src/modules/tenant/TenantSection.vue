@@ -2,50 +2,32 @@
 import { Building2, DoorClosed } from '@lucide/vue'
 import { ref } from 'vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
-import PageHeader from '@/components/PageHeader.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuthStore } from '@/stores/auth'
-import InvitationsCard from './components/InvitationsCard.vue'
-import PeopleCard from './components/PeopleCard.vue'
-import ReceivedInvitations from './components/ReceivedInvitations.vue'
+import SampleDataCard from './components/SampleDataCard.vue'
 import TenantForm from './components/TenantForm.vue'
 import { useTenantActions } from './useTenantActions'
 
-/** The company the user is working for: its people, and whatever else they do about companies. */
+/** The company the user is working for, and opening another one. */
 const auth = useAuthStore()
 const { busy, open, rename, close } = useTenantActions()
 const closeOpen = ref(false)
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
-    <PageHeader :title="auth.tenant?.name ?? 'Empresa'" :icon="Building2" tone="tertiary" description="Quem trabalha com você nos mesmos materiais, móveis e plantas." />
-
-    <Card v-if="auth.invitations.length">
+  <div class="space-y-6">
+    <Card v-if="auth.managesTenant">
       <CardHeader>
-        <CardTitle>Você foi convidado(a)</CardTitle>
-        <CardDescription>Ao aceitar, você passa a ver esta outra empresa. A atual continua como está.</CardDescription>
+        <CardTitle>Nome</CardTitle>
+        <CardDescription>Como ela aparece para todos.</CardDescription>
       </CardHeader>
       <CardContent>
-        <ReceivedInvitations />
+        <TenantForm :initial="auth.tenant?.name" submit-label="Salvar" :busy="busy" @submit="rename" />
       </CardContent>
     </Card>
 
-    <PeopleCard />
-
-    <template v-if="auth.managesTenant">
-      <InvitationsCard />
-      <Card>
-        <CardHeader>
-          <CardTitle>Nome</CardTitle>
-          <CardDescription>Como ela aparece para todos.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <TenantForm :initial="auth.tenant?.name" submit-label="Salvar" :busy="busy" @submit="rename" />
-        </CardContent>
-      </Card>
-    </template>
+    <SampleDataCard />
 
     <Card>
       <CardHeader>

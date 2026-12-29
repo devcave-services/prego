@@ -1,6 +1,6 @@
 # Laravel for Rust Application
 
-This is the JSON API of Prego, a Laravel for Rust application. It has no frontend of its own: the Vue SPA in `../front` consumes the routes in `src/routes/api.rs` (all under `/api`).
+This is the JSON API of Martello, a Laravel for Rust application. It has no frontend of its own: the Vue SPA in `../front` consumes the routes in `src/routes/api.rs` (all under `/api`).
 
 ## Project Layout
 
@@ -14,7 +14,8 @@ This is the JSON API of Prego, a Laravel for Rust application. It has no fronten
 - `src/services/` — Container services and API clients (`assistant/`: the Strands agent that designs furniture with Mistral; `carpentry/`: builds modules and pieces from recipes).
 - `database/catalog/` — The shared catalog a new database starts with, as JSON.
 - `src/mcp.md` — What MCP clients tell the model about the whole application.
-- `crates/laravel-mcp/` — The `#[mcp::tool]` attribute and `McpServiceProvider`; it knows nothing about Prego.
+- `crates/laravel-mcp/` — The `#[mcp::tool]` attribute and `McpServiceProvider`; it knows nothing about Martello.
+- `src/mail.rs` — The messages the API sends, queued; their text is in `resources/views/mail/`. Links into the front come from `Front::link` (`FRONT_URL`), never from `APP_URL` directly.
 - `src/console/` — Console commands.
 - `src/events/` & `src/listeners/` — Application events and listeners.
 - `database/migrations/` — Database migrations.
@@ -31,6 +32,7 @@ This is the JSON API of Prego, a Laravel for Rust application. It has no fronten
 - Reset and seed the database: `laravel migrate:fresh --seed`
 - Write the front-end's types, rules and fixtures again, after changing a model, an input, a rule or the catalog: `laravel front:contract` (`tests/front_contract.rs` fails until you do)
 - Let someone edit the shared catalog: `laravel user:admin <email> [--revoke]`
+- Check the e-mail settings with a real message: `laravel mail:test <email>`
 - Tests need the PostgreSQL from `../docker-compose.yml` running (`docker compose up -d` at the repository root)
 
 ## Conventions
@@ -61,6 +63,7 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - All lengths are millimetres (`*_mm`, `f64`); money is `Decimal` (serialized as a string such as `"289.90"`).
 - Materials have a `kind`. What parts are cut from (`sheet`, `lumber`, `tube`, `profile`) must have a `family`, and `hardware` a `hardware_kind`, with `diameter_mm`, `capacity_kg` and `pack_quantity` where they apply. `tube` and `profile` materials are bars: `length_mm` is the bar length, `width_mm`/`section_height_mm` the section (`null` height = square) and `thickness_mm` the wall; their `section` shape is required, and other kinds must leave it `null`.
 - Furniture parts are boxes sized along X/Y/Z and positioned by their minimum corner; the furniture's front faces +Z. Each part has a `role` (`PartRole`), and each furniture a `mounting` (floor at Y = 0, wall at Z = 0) and a `load_profile`; the joint/fastener/structural analysis that uses them lives in `../front/src/engine`, with the figures of `GET /api/standards`.
+- A part's `rotation` tilts it about the centre of its own box, in degrees about the furniture's X, then Y, then Z. Sizes, position, `cuts`, `banded_edges` and `fasteners` stay in the untilted frame (`Bounds::unturned`); `Bounds::of` is the box around the part as it stands, and `collide`/`meet` compare the real shapes (`src/support/geometry.rs`). Quarter turns aren't kept as an angle: the front-end swaps the sizes.
 - `fastening` is the furniture's default joinery (`wood_method`, `metal_method` and spacings); missing fields take their defaults and the output always has all five. `joint_overrides` force the fastening of one joint, keyed `"<uidA>|<uidB>"` with two different part uids in ascending string order; the furniture handler rejects malformed, unknown, unsorted or repeated keys.
 - `mechanisms` make parts move: a `hinge` swings `part_uids` around an `edge` of the first part (`limit` in degrees), a `slide` pulls them out along +Z (`limit` in mm). The furniture handler rejects mechanisms that reference missing parts, share a part, or anchor to a part they move. Kinematics, collisions and the Rapier (WASM) physics live in `../front/src/engine/kinematics.ts` and `../front/src/physics`.
 - `src/services/carpentry/` is the only place that builds cabinets, drawers and pieces. A `Recipe` (JSON, with formulas over the size) goes with a `Kit` of the tenant's materials to a `Carpenter`, which returns an `Assembly` of parts, mechanisms and joints. The designer, the generator, the assistant's `add_module` and MCP's `build_modules` all go through it; the front-end only finds where the result goes (`POST /api/builds`). Recipes are tried before they're saved (`src/http/handlers/recipes.rs`).

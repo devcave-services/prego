@@ -1,0 +1,5 @@
+{#- What every e-mail shares. -#}
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block footer %}{% call mail.footer() %}{{ app_name }}, do projeto à última martelada.{% endcall %}{% endblock %}

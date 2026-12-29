@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::draft::FurnitureDraft;
 use crate::models::{Material, MaterialKind, Mechanism, MechanismKind, Mounting, Part, PartRole};
-use crate::support::geometry::{Bounds, kept_apart_by_cuts};
+use crate::support::geometry::{Bounds, collide, meet};
 use crate::support::rules::{Gaps, RULES};
 
 const DIMENSION_TOLERANCE_MM: f64 = 0.5;
@@ -149,31 +149,29 @@ fn check_stock(part: &Part, material: &Material, findings: &mut Vec<Finding>) {
 }
 
 fn check_placement(part: &Part, mounting: Mounting, findings: &mut Vec<Finding>) {
-    if part.y_mm < -RULES.contact_tolerance_mm {
+    let [_, y, z] = Bounds::of(part).min;
+    if y < -RULES.contact_tolerance_mm {
         findings.push(Finding::new(
             Severity::Error,
-            format!("\"{}\" está abaixo do chão (y = {:.0} mm).", part.name, part.y_mm),
+            format!("\"{}\" está abaixo do chão (y = {y:.0} mm).", part.name),
             &[part],
         ));
     }
-    if mounting != Mounting::Floor && part.z_mm < -RULES.contact_tolerance_mm {
+    if mounting != Mounting::Floor && z < -RULES.contact_tolerance_mm {
         findings.push(Finding::new(
             Severity::Error,
-            format!("\"{}\" entra na parede (z = {:.0} mm).", part.name, part.z_mm),
+            format!("\"{}\" entra na parede (z = {z:.0} mm).", part.name),
             &[part],
         ));
     }
 }
 
 fn check_overlaps(draft: &FurnitureDraft, findings: &mut Vec<Finding>) {
-    let bounds: Vec<Bounds> = draft.parts.iter().map(Bounds::of).collect();
     let mut overlaps = 0;
 
     for (i, a) in draft.parts.iter().enumerate() {
-        for (j, b) in draft.parts.iter().enumerate().skip(i + 1) {
-            if !bounds[i].penetrates(&bounds[j], RULES.contact_tolerance_mm)
-                || kept_apart_by_cuts(a, b, RULES.contact_tolerance_mm)
-            {
+        for b in &draft.parts[i + 1..] {
+            if !collide(a, b, RULES.contact_tolerance_mm) {
                 continue;
             }
             overlaps += 1;
@@ -228,7 +226,8 @@ fn check_support(draft: &FurnitureDraft, gaps: Gaps, findings: &mut Vec<Finding>
     while let Some(i) = queue.pop_front() {
         for j in 0..bounds.len() {
             if !reached[j]
-                && (bounds[i].touches(&bounds[j], RULES.contact_tolerance_mm) || carried(draft, &bounds, gaps, i, j))
+                && (meet(&draft.parts[i], &draft.parts[j], RULES.contact_tolerance_mm)
+                    || carried(draft, &bounds, gaps, i, j))
             {
                 reached[j] = true;
                 queue.push_back(j);

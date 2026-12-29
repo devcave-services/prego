@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { Armchair, ArrowRight, Boxes, House, Loader2, PackagePlus, Plus, Sparkles, Wallet } from '@lucide/vue'
+import { Armchair, ArrowRight, Boxes, Hammer, House, Loader2, PackagePlus, Plus, Sparkles, Wallet } from '@lucide/vue'
 import type { Component } from 'vue'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { ApiError } from '@/api'
 import type { Tone } from '@/components/IconTile.vue'
 import IconTile from '@/components/IconTile.vue'
-import { NailIcon } from '@/components/icons/nail'
 import LoadGate from '@/components/LoadGate.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -64,7 +63,7 @@ const recent = computed(() =>
 <template>
   <div class="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
     <section class="bg-primary relative overflow-hidden rounded-xl p-6 text-cream sm:p-8">
-      <NailIcon class="absolute -top-10 -right-6 size-72 opacity-20 max-sm:hidden" stroke-width="1.25" />
+      <Hammer class="absolute -top-10 -right-6 size-72 opacity-20 max-sm:hidden" stroke-width="1.25" />
       <div class="relative space-y-5">
         <div class="space-y-1">
           <h1 class="text-3xl leading-tight font-bold tracking-tight text-balance sm:text-4xl">

@@ -1,6 +1,6 @@
-# Prego — Front
+# Martello — Front
 
-SPA do Prego em **Vue 3 + TypeScript + Vite**, com **Tailwind CSS v4**, **shadcn-vue** (sobre reka-ui), **Pinia**, **Vue Router** e **three.js**.
+SPA do Martello em **Vue 3 + TypeScript + Vite**, com **Tailwind CSS v4**, **shadcn-vue** (sobre reka-ui), **Pinia**, **Vue Router** e **three.js**.
 
 ## Rodando
 
@@ -13,7 +13,7 @@ npm test               # testes unitários (vitest): motor de análise, domínio
 npm run preview        # serve o build
 ```
 
-A API (`../api`) precisa estar rodando: **todas as telas usam a API**. Em modo dev, a tela de login oferece o botão **"Usar conta de demonstração"** (`demo@prego.test` / `password`, criada pelo seeder da API).
+A API (`../api`) precisa estar rodando: **todas as telas usam a API**. Em modo dev, a tela de login oferece o botão **"Usar conta de demonstração"** (`demo@martello.test` / `password`, criada pelo seeder da API).
 
 ## Dados e API
 
@@ -35,9 +35,9 @@ A API (`../api`) precisa estar rodando: **todas as telas usam a API**. Em modo d
 ```
 src/
   modules/                  # uma pasta por funcionalidade
-    auth/                   # LoginPage, RegisterPage, useAuthForm + components/
+    auth/                   # LoginPage, RegisterPage, ForgotPasswordPage, ResetPasswordPage, useAuthForm + components/
     dashboard/              # DashboardPage
-    tenant/                 # TenantPage (/empresa) e NoTenantPage, useTenantActions + components/ (pessoas, convites)
+    tenant/                 # TenantSection e PeopleSection (seções das Configurações), NoTenantPage, useTenantActions + components/ (pessoas, convites)
     materials/              # MaterialsPage, MaterialDraft (regras do formulário), MaterialImport + components/ (MaterialFormDialog, TextureFields, ImportMaterialsDialog)
     furniture/              # FurniturePage, FurnitureDesignerPage, ModuleDesignerPage (/modulos/:key), AssistantChat
       designer/             # o que o designer faz, em classes (ver Designer de móvel)
@@ -45,8 +45,8 @@ src/
     catalog/                # CatalogPage (/modulos): os módulos da empresa e os que vêm prontos + components/
     admin/                  # AdminPage (/administracao): o catálogo de todas as empresas + components/
     house/                  # HousePage, HouseAssemblyPage + components/ (HouseEditor, HouseViewport, inspetores…)
-    mcp/                    # McpPage: gera o token e mostra a configuração de cada cliente MCP (clients.ts)
-    settings/               # SettingsPage
+    mcp/                    # McpSection (seção das Configurações): gera o token e mostra a configuração de cada cliente MCP (clients.ts)
+    settings/               # SettingsPage (/configuracoes), sections.ts (as seções, de onde saem o menu e as rotas), useSettingsForm + sections/ e components/
     errors/                 # NotFoundPage
   layouts/                  # AppLayout, WorkspaceGate + components/ (AppSidebar, TenantMenu, UserMenu)
   components/               # SÓ o que é usado por mais de um módulo
@@ -56,7 +56,7 @@ src/
   domain/                   # regras do negócio em classes, sem Vue nem three.js
     material/               # MaterialSpec, o que cada tipo exige (requirements) e seções (CrossSection: chapa, tubo, cantoneira…)
     standards/              # Standards e HardwareCatalog: resistência das famílias e cargas das ferragens, vindas da API
-    furniture/              # FurnitureDocument (operações no rascunho do móvel), geometry (girar 90°, esticar uma face), GroupStretch (esticar várias peças) e normalização para a API
+    furniture/              # FurnitureDocument (operações no rascunho do móvel), geometry (girar, inclinar, esticar uma face), GroupStretch (esticar várias peças), MaterialRefit (trocar o material), EndTrim (pontas de peça inclinada) e normalização para a API
     pieces/                 # onde cada peça entra: FurnitureSpace (os vãos do móvel), anchors (uma estratégia por lugar), PiecePlacer
     modules/                # encaixe de um módulo num móvel (insertion) e conversão móvel ↔ módulo (details)
     house/                  # FloorPlan, Wall, WallOpening, Footprint, regras (HouseRule), HouseAnalyzer, PlacementConstraints, HouseDocument
@@ -79,7 +79,7 @@ src/
 
 **Moeda:** escolhida em Configurações entre todas as moedas ISO 4217 que o navegador conhece (`src/lib/currency.ts`, nomes e símbolos pelo `Intl`). Todo valor passa por `formatCurrency(valor, settings.currency)`; trocar a moeda não converte preços.
 
-**Marca:** as cinco cores do `DESIGN.md` estão no alto de `src/style.css` (`--brand-…`), e as outras cores da interface são misturas delas (`color-mix`): trocar uma das cinco muda o app todo. Ficam de fora, e são trocados à mão, o 3D (`src/three/theme.ts`, que inclui o laranja da seleção), o `public/favicon.svg` e o `theme-color` do `index.html`. A cor primária exata (`brand-primary`) vai no logo e nos ícones; `primary`, que leva texto em cima, é um tom mais escuro, e em texto, ícone e borda ela escurece no tema claro e clareia no escuro, sempre para dar leitura. `cream` é o quase branco que vai por cima das cores da marca; `selected` é o que está escolhido (lista, opção, ferramenta em uso); `secondary` e `brand-tertiary` são os tons de apoio (etiquetas, `IconTile`). O logo é o `AppLogo` (o mesmo desenho de `public/favicon.svg`) e o prego em traço, o `NailIcon`. O fundo do 3D é mais neutro que o da página, para não mudar a cor da madeira.
+**Marca:** as cinco cores do `DESIGN.md` estão no alto de `src/style.css` (`--brand-…`), e as outras cores da interface são misturas delas (`color-mix`): trocar uma das cinco muda o app todo. Ficam de fora, e são trocados à mão, o 3D (`src/three/theme.ts`, que inclui o laranja da seleção), o `public/favicon.svg` e o `theme-color` do `index.html`. A cor primária exata (`brand-primary`) vai no logo e nos ícones; `primary`, que leva texto em cima, é um tom mais escuro, e em texto, ícone e borda ela escurece no tema claro e clareia no escuro, sempre para dar leitura. `cream` é o quase branco que vai por cima das cores da marca; `selected` é o que está escolhido (lista, opção, ferramenta em uso); `secondary` e `brand-tertiary` são os tons de apoio (etiquetas, `IconTile`). O logo é o martelo do `AppLogo` (o mesmo desenho de `public/favicon.svg` e do site); o `NailIcon` é só para pregos de verdade. O fundo do 3D é mais neutro que o da página, para não mudar a cor da madeira.
 
 **Cantos:** levemente arredondados, e todos saem do `--radius` (0,5rem) de `src/style.css`: `rounded-md` em etiquetas e botões pequenos, `rounded-lg` em botões, campos e itens de menu, `rounded-xl` em cartões, diálogos e painéis. `rounded-full` é só para o que é mesmo redondo: bolinhas de cor, chave, controle deslizante e opção de rádio.
 
@@ -105,7 +105,7 @@ Abre em tela cheia, sem o menu lateral (`meta.layout: 'editor'` na rota). À esq
 | Atalho | Ação |
 | --- | --- |
 | `1` `2` `3` `4` | Vista 3D, frente, lado, topo |
-| `G` · `E` · `S` | Mover · girar (anéis de 90° em 90°) · esticar (setas nas faces) |
+| `G` · `E` · `S` | Mover · girar (anéis, de 15° em 15° com o ímã e de 1° em 1° sem ele) · esticar (setas nas faces) |
 | `R` / `Shift+R` | Girar a peça 90° em torno do eixo vertical / do eixo X |
 | `F` `C` `X` `M` | Liga/desliga fixações, cotas, raio-X e ímã (encaixa nas faces ao arrastar) |
 | `Home` | Enquadrar |
@@ -137,12 +137,22 @@ Com mais de uma peça selecionada (`PartSelection`), mover, girar, esticar, clon
 
 ### Girar e esticar peças
 
-As peças são caixas alinhadas aos eixos (o motor de análise, o orçamento e a física dependem disso), então girar é sempre de **90° em 90°**: as medidas trocam de eixo e a peça gira em torno do próprio centro, sem descer abaixo do chão.
+Uma peça gira em **qualquer ângulo**, em torno do próprio centro e sem descer abaixo do chão. O ângulo fica em `rotation` (X, depois Y, depois Z), e medidas, posição, cortes, fita e fixações continuam os da peça reta. Giro de 90° não vira ângulo: as medidas trocam de eixo.
 
-- **Girar:** gizmo de anéis (`E`), tecla `R` / `Shift+R`, ou na aba **Peça → Medidas**. Ali, barras (metalon, perfil) têm **Direção da barra** (na largura, em pé, na profundidade) e chapas têm **Posição da chapa** (de lado, deitada, de frente), além dos botões **Girar 90° em torno de X / Y / Z**.
+- **Girar:** gizmo de anéis (`E`), tecla `R` / `Shift+R`, ou na aba **Peça → Medidas**. Ali, barras (metalon, perfil) têm **Direção da barra** (na largura, em pé, na profundidade) e chapas têm **Posição da chapa** (de lado, deitada, de frente), além da seção **Giro e inclinação**: passo de 15°, 30°, 45° ou 90° para os dois lados de cada eixo, os ângulos digitados e **Endireitar**.
+- **Pontas de peça inclinada** (`domain/furniture/EndTrim.ts`): **Ajustar pontas às vizinhas** corta e estica as pontas até encostarem rente na peça mais próxima (até 400 mm) ou no chão. Uma ponta que encontra uma face inclinada em duas direções não sai com um corte só e fica como está.
 - **Esticar:** com `S`, cada face que pode mudar ganha uma seta. Arrastar a seta move só aquela face, e a face oposta fica onde está. Com o ímã ligado, a face encaixa nas faces das outras peças, no chão e na parede (10 mm). Um rótulo no topo mostra a medida enquanto arrasta.
 - **Que faces esticam:** numa barra, só as pontas (o comprimento; a seção vem do material). Numa chapa, a largura e o comprimento, nunca a espessura. Peça sem material estica nos três eixos.
-- A regra fica em `src/domain/furniture/geometry.ts` (`quarterTurn`, `oriented`, `withFaceAt`, `stretchableAxes`). As setas são desenhadas por `src/three/ResizeHandles.ts`.
+- A regra fica em `src/domain/furniture/geometry.ts` (`rotated`, `tilted`, `oriented`, `withFaceAt`, `stretchableAxes`), e a conta dos ângulos em `src/engine/rotation.ts`. `partBox` é a caixa em volta da peça como ela está; `ownBox`, a da peça reta. As setas são desenhadas por `src/three/ResizeHandles.ts`.
+
+### Trocar o material
+
+Trocar o material de uma peça, de uma seleção ou do móvel inteiro (aba **Móvel → Materiais das peças**) reajusta o móvel (`domain/furniture/MaterialRefit.ts`): a peça fica com a espessura ou a seção nova e as vizinhas encurtam, crescem ou andam para nada ficar solto nem por cima.
+
+- As medidas de fora, as folgas de portas e corrediças e as faces alinhadas continuam iguais. Só portas e frentes mais grossas avançam.
+- Divisórias e prateleiras engrossam pelo meio; o que está apoiado em outra peça engrossa para cima, e o rodapé fica com a altura que tinha.
+- Cantos em 45° e pontas de peças inclinadas são cortados de novo.
+- Cada eixo é resolvido por mínimos quadrados sobre uma lista de desejos com pesos (`WEIGHT`). Uma regra nova é mais um desejo.
 
 ### BOM e plano de corte
 

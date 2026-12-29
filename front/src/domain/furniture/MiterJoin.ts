@@ -1,6 +1,7 @@
 import type { PartAxis } from './geometry'
 import type { FurniturePart, Material, PartCut } from '@/types'
 import { MaterialSpec } from '@/domain/material'
+import { isTilted } from '@/engine/rotation'
 import { faceName } from './fixings'
 import { faceCoordinate, featureAxis, sizeOf, withFaceAt } from './geometry'
 
@@ -29,8 +30,11 @@ export class MiterJoin {
     this.b = b
   }
 
-  /** Null when the two parts don't form a corner. */
+  /** Null when the two parts don't form a square corner. */
   static between(a: FurniturePart, b: FurniturePart, materials: Map<number, Material>): MiterJoin | null {
+    if (isTilted(a) || isTilted(b))
+      return null
+
     const [axisA, axisB] = endAxes(a, b, materials) ?? []
     if (axisA === undefined || axisB === undefined || axisA === axisB)
       return null

@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { api } from '@/api'
+import { settingsRoute } from '@/modules/settings/sections'
 import { useAuthStore } from '@/stores/auth'
 
 declare module 'vue-router' {
@@ -9,6 +10,8 @@ declare module 'vue-router' {
     layout?: 'app' | 'auth' | 'editor'
     /** Only for signed-out visitors (login, registration). */
     guest?: boolean
+    /** For everyone, signed in or not. */
+    public?: boolean
     /** Only for the administrators of the shared catalog. */
     admin?: boolean
   }
@@ -28,6 +31,19 @@ export const router = createRouter({
       name: 'register',
       component: () => import('@/modules/auth/RegisterPage.vue'),
       meta: { title: 'Criar conta', layout: 'auth', guest: true },
+    },
+    {
+      path: '/esqueci-a-senha',
+      name: 'forgot-password',
+      component: () => import('@/modules/auth/ForgotPasswordPage.vue'),
+      meta: { title: 'Esqueci minha senha', layout: 'auth', guest: true },
+    },
+    // Open to whoever is signed in too: the link in the e-mail has to work anyway...
+    {
+      path: '/nova-senha',
+      name: 'reset-password',
+      component: () => import('@/modules/auth/ResetPasswordPage.vue'),
+      meta: { title: 'Nova senha', layout: 'auth', public: true },
     },
     { path: '/', component: () => import('@/modules/dashboard/DashboardPage.vue'), meta: { title: 'Painel' } },
     { path: '/materiais', component: () => import('@/modules/materials/MaterialsPage.vue'), meta: { title: 'Materiais' } },
@@ -49,9 +65,10 @@ export const router = createRouter({
       component: () => import('@/modules/house/HouseAssemblyPage.vue'),
       meta: { title: 'Montagem da casa', layout: 'editor' },
     },
-    { path: '/empresa', component: () => import('@/modules/tenant/TenantPage.vue'), meta: { title: 'Empresa' } },
-    { path: '/mcp', component: () => import('@/modules/mcp/McpPage.vue'), meta: { title: 'Conectar via MCP' } },
-    { path: '/configuracoes', component: () => import('@/modules/settings/SettingsPage.vue'), meta: { title: 'Configurações' } },
+    settingsRoute,
+    // Where these used to be...
+    { path: '/empresa', redirect: '/configuracoes/pessoas' },
+    { path: '/mcp', redirect: '/configuracoes/mcp' },
     {
       path: '/administracao',
       component: () => import('@/modules/admin/AdminPage.vue'),
@@ -73,6 +90,9 @@ router.beforeEach(async (to) => {
   if (to.meta.guest)
     return auth.isAuthenticated ? '/' : true
 
+  if (to.meta.public)
+    return true
+
   if (!auth.isAuthenticated)
     return { name: 'login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }
 
@@ -80,7 +100,7 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach((to) => {
-  document.title = to.meta.title ? `${to.meta.title} · Prego` : 'Prego'
+  document.title = to.meta.title ? `${to.meta.title} · Martello` : 'Martello'
 })
 
 api.http.onUnauthorized(() => {

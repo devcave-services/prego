@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { PartAxis } from '@/domain/furniture'
 import type { Joint, ManualFixing, ResolvedMechanism } from '@/engine'
-import type { FurniturePart, Material, Mechanism, PartRole } from '@/types'
-import { BookmarkPlus, Copy, Frame, Layers, Link, Move3d, Pin, RotateCw, Ruler, Shapes, TriangleRight, Trash2, Wrench } from '@lucide/vue'
+import type { FurniturePart, Material, Mechanism, PartRole, PartRotation } from '@/types'
+import { BookmarkPlus, Copy, Frame, Layers, Link, Move3d, Pin, RotateCcwSquare, Ruler, Shapes, TriangleRight, Trash2, Wrench } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import NumberField from '@/components/NumberField.vue'
 import IconToggleGroup from '@/components/editor/IconToggleGroup.vue'
@@ -14,13 +14,15 @@ import MaterialPicker from '@/modules/furniture/components/MaterialPicker.vue'
 import PartCuts from '@/modules/furniture/components/PartCuts.vue'
 import PartFixings from '@/modules/furniture/components/PartFixings.vue'
 import PartMotion from '@/modules/furniture/components/PartMotion.vue'
+import TurnButtons from '@/modules/furniture/components/TurnButtons.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { featureAxis, oriented, quarterTurn, refitted } from '@/domain/furniture'
+import { faceCoordinate, featureAxis, oriented, refitted, settled, shifted, tilted, withFaceAt } from '@/domain/furniture'
 import { MaterialSpec } from '@/domain/material'
 import { AngledCuts, EdgeBanding } from '@/domain/production'
-import { PartSolid } from '@/engine'
+import { partBox, PartSolid } from '@/engine'
+import { isTilted, NO_ROTATION } from '@/engine/rotation'
 import { formatDims, formatMm, formatNumber, partRoleHints, partRoleLabels } from '@/lib/format'
 import { BAR_DIRECTION_OPTIONS, PART_ROLE_OPTIONS, SHEET_ORIENTATION_OPTIONS } from '@/lib/options'
 import { materialMismatch } from '@/lib/parts'
@@ -49,13 +51,20 @@ const emit = defineEmits<{
   saveTemplate: []
   duplicate: []
   remove: []
+  material: [id: number]
+  /** The size its material has. */
   fitMaterial: []
+  turn: [axis: PartAxis, degrees: number]
+  /** Its ends taken to what they point at, cut to lie flat there. */
+  trimEnds: []
 }>()
 
 const part = defineModel<FurniturePart>({ required: true })
 const mechanisms = defineModel<Mechanism[]>('mechanisms', { required: true })
 
-type NumericField = 'width_mm' | 'height_mm' | 'depth_mm' | 'x_mm' | 'y_mm' | 'z_mm'
+const SIZES = ['width_mm', 'height_mm', 'depth_mm'] as const
+const ANGLES = ['x_deg', 'y_deg', 'z_deg'] as const
+const AXIS_NAMES = ['X', 'Y', 'Z'] as const
 
 const material = computed(() => props.materials.find(m => m.id === part.value.material_id))
 const spec = computed(() => MaterialSpec.of(material.value))
@@ -65,6 +74,13 @@ const weight = computed(() => spec.value.massKg([part.value.width_mm, part.value
 const mismatch = computed(() => (material.value ? materialMismatch(part.value, material.value) : null))
 const ownJoints = computed(() => props.joints.filter(j => j.a === part.value.uid || j.b === part.value.uid))
 const overridden = computed(() => ownJoints.value.filter(j => j.overridden).length)
+const leaning = computed(() => isTilted(part.value))
+/** "Z 45°": only the axes it's turned about. */
+const angleSummary = computed(() => ANGLES
+  .flatMap((field, axis) => (part.value.rotation[field] ? [`${AXIS_NAMES[axis]} ${part.value.rotation[field].toLocaleString('pt-BR')}°`] : []))
+  .join(' · ') || 'Reta')
+/** Where the part starts, on each axis: the corner of the box around it when it's tilted. */
+const corner = computed(() => partBox(part.value).min.map(value => Math.round(value * 10) / 10) as [number, number, number])
 /** Bars turn by the direction of their length, sheets and boards by the side their thickness faces. */
 const orientation = computed(() => {
   if (!material.value || !spec.value.isCuttable)
@@ -75,18 +91,34 @@ const orientation = computed(() => {
     side,
     label: spec.value.isBar ? 'Direção da barra' : 'Posição da chapa',
     options: spec.value.isBar ? BAR_DIRECTION_OPTIONS : SHEET_ORIENTATION_OPTIONS,
-    value: String(featureAxis(part.value, side)) as '0' | '1' | '2',
+    value: leaning.value ? null : String(featureAxis(part.value, side)) as '0' | '1' | '2',
   } as const
 })
-const AXIS_NAMES = ['X', 'Y', 'Z'] as const
 
 function orient(axis: PartAxis) {
   if (orientation.value)
     part.value = oriented(part.value, axis, orientation.value.side)
 }
 
-function turn(axis: PartAxis) {
-  part.value = quarterTurn(part.value, axis)
+/** The part before its angles were typed: "45" goes by "4" on the way, and may lift the part off the floor. */
+const turnedFrom = ref<FurniturePart | null>(null)
+
+function setAngle(field: keyof PartRotation, value: number | null) {
+  const from = turnedFrom.value?.uid === part.value.uid ? turnedFrom.value : part.value
+  const deg = Math.min(Math.max(Math.round((value ?? 0) * 100) / 100, -180), 180)
+  part.value = { ...tilted(from, { ...part.value.rotation, [field]: deg }), name: part.value.name }
+}
+
+/** Once typed, right angles become a swap of sizes. */
+function settleAngles() {
+  turnedFrom.value = null
+  const next = settled(part.value)
+  if (ANGLES.some(field => next.rotation[field] !== part.value.rotation[field]))
+    part.value = next
+}
+
+function straighten() {
+  part.value = tilted(part.value, NO_ROTATION)
 }
 
 const motionSummary = computed(() => {
@@ -98,17 +130,24 @@ function set<K extends keyof FurniturePart>(field: K, value: FurniturePart[K]) {
   part.value = { ...part.value, [field]: value }
 }
 
-function setNumber(field: NumericField, value: number | null, min = 0) {
-  set(field, Math.max(min, value ?? 0))
+function moveTo(axis: PartAxis, value: number | null) {
+  if (value === null)
+    return
+  const offset: [number, number, number] = [0, 0, 0]
+  offset[axis] = Math.max(axis === 1 ? 0 : -100000, value) - corner.value[axis]
+  part.value = shifted(part.value, offset)
 }
 
 /** The part before its sizes were typed: fasteners are placed from there, not from each digit on the way. */
 const sizedFrom = ref<FurniturePart | null>(null)
 
-function setSize(field: NumericField, value: number | null) {
-  const next = { ...part.value, [field]: Math.max(1, value ?? 0) }
-  const from = sizedFrom.value?.uid === next.uid ? { ...sizedFrom.value } : part.value
-  part.value = refitted(from, next)
+function setSize(axis: PartAxis, value: number | null) {
+  const size = Math.max(1, value ?? 0)
+  const from = sizedFrom.value?.uid === part.value.uid ? { ...sizedFrom.value } : part.value
+  // Tilted, it grows along itself, from the end that stays...
+  part.value = leaning.value
+    ? withFaceAt(from, axis, 1, faceCoordinate(from, axis, -1) + size)
+    : refitted(from, { ...part.value, [SIZES[axis]]: size })
 }
 
 type Action = 'duplicate' | 'saveTemplate' | 'remove'
@@ -177,7 +216,7 @@ function run(event: Action) {
         :materials="materials"
         :currency="currency"
         title="Material da peça"
-        @update:model-value="value => value !== null && set('material_id', value)"
+        @update:model-value="value => value !== null && emit('material', value)"
       />
       <div
         v-if="mismatch"
@@ -194,6 +233,9 @@ function run(event: Action) {
       <p v-if="spec.isBar" class="text-muted-foreground text-[11px] leading-snug">
         {{ spec.props.label }}{{ spec.weldable ? ', soldável' : '' }}. A peça é um pedaço de barra: o comprimento é a maior medida.
       </p>
+      <p class="text-muted-foreground text-[11px] leading-snug">
+        Ao trocar, a peça fica com a {{ spec.isBar ? 'seção' : 'espessura' }} do material novo e as vizinhas acompanham.
+      </p>
     </InspectorSection>
 
     <InspectorSection id="part-size" title="Medidas" :icon="Ruler" :summary="formatDims(part.width_mm, part.height_mm, part.depth_mm)">
@@ -207,27 +249,10 @@ function run(event: Action) {
           @update:model-value="value => value !== null && orient(Number(value) as PartAxis)"
         />
       </PropertyField>
-      <div class="flex items-center gap-1">
-        <span class="text-muted-foreground mr-auto text-xs">Girar 90° em torno de</span>
-        <Tooltip v-for="(name, axis) in AXIS_NAMES" :key="name">
-          <TooltipTrigger as-child>
-            <Button size="xs" variant="outline" :aria-label="`Girar 90° em torno de ${name}`" :data-testid="`turn-${name.toLowerCase()}`" @click="turn(axis as PartAxis)">
-              <RotateCw /> {{ name }}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            Gira a peça 90° em torno do eixo {{ name }}, pelo centro<template v-if="name === 'Y'">
-              <kbd class="ml-1 opacity-70">R</kbd>
-            </template><template v-else-if="name === 'X'">
-              <kbd class="ml-1 opacity-70">Shift+R</kbd>
-            </template>
-          </TooltipContent>
-        </Tooltip>
-      </div>
       <div class="grid grid-cols-3 gap-2" @focusin="sizedFrom = part">
-        <NumberField :model-value="part.width_mm" label="Largura (X)" suffix="mm" :min="1" @update:model-value="value => setSize('width_mm', value)" />
-        <NumberField :model-value="part.height_mm" label="Altura (Y)" suffix="mm" :min="1" @update:model-value="value => setSize('height_mm', value)" />
-        <NumberField :model-value="part.depth_mm" label="Prof. (Z)" suffix="mm" :min="1" @update:model-value="value => setSize('depth_mm', value)" />
+        <NumberField :model-value="part.width_mm" :label="leaning ? 'Largura' : 'Largura (X)'" suffix="mm" :min="1" @update:model-value="value => setSize(0, value)" />
+        <NumberField :model-value="part.height_mm" :label="leaning ? 'Altura' : 'Altura (Y)'" suffix="mm" :min="1" @update:model-value="value => setSize(1, value)" />
+        <NumberField :model-value="part.depth_mm" :label="leaning ? 'Prof.' : 'Prof. (Z)'" suffix="mm" :min="1" @update:model-value="value => setSize(2, value)" />
       </div>
       <dl class="bg-muted/50 grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-xs">
         <dt class="text-muted-foreground">
@@ -245,7 +270,41 @@ function run(event: Action) {
       </dl>
       <p class="text-muted-foreground text-[11px] leading-snug">
         No 3D, <kbd>S</kbd> mostra setas nas faces: puxe uma para esticar ou encurtar a peça{{ spec.isBar ? ' (num tubo, só nas pontas)' : '' }}.
-        <kbd>E</kbd> mostra os anéis para girar.
+      </p>
+    </InspectorSection>
+
+    <InspectorSection id="part-angle" title="Giro e inclinação" :icon="RotateCcwSquare" :summary="angleSummary">
+      <TurnButtons subject="a peça" @turn="(axis, degrees) => emit('turn', axis, degrees)" />
+      <div class="grid grid-cols-3 gap-2" @focusin="turnedFrom = part" @focusout="settleAngles">
+        <NumberField
+          v-for="(field, axis) in ANGLES"
+          :key="field"
+          :model-value="part.rotation[field]"
+          :label="`Ângulo ${AXIS_NAMES[axis]}`"
+          suffix="°"
+          :min="-180"
+          :max="180"
+          :data-testid="`part-angle-${AXIS_NAMES[axis]!.toLowerCase()}`"
+          @update:model-value="value => setAngle(field, value)"
+        />
+      </div>
+      <div v-if="leaning" class="flex flex-wrap gap-1.5">
+        <Button size="xs" variant="outline" data-testid="trim-ends" @click="emit('trimEnds')">
+          <TriangleRight /> Ajustar pontas às vizinhas
+        </Button>
+        <Button size="xs" variant="ghost" data-testid="straighten" @click="straighten">
+          Endireitar
+        </Button>
+      </div>
+      <p class="text-muted-foreground text-[11px] leading-snug">
+        <template v-if="leaning">
+          Inclinada, a peça tem as medidas dela mesma, ao longo do próprio comprimento. Ajustar as pontas leva cada uma até a
+          peça para onde aponta e faz o corte no ângulo certo.
+        </template>
+        <template v-else>
+          Qualquer ângulo vale: Z inclina vista de frente, X vista de lado e Y vista de cima. A cada 90° a peça só troca as
+          medidas. No 3D, <kbd>E</kbd> mostra os anéis para girar.
+        </template>
       </p>
     </InspectorSection>
 
@@ -256,7 +315,7 @@ function run(event: Action) {
       :summary="part.cuts.length ? new AngledCuts(part).label.replace(/ \(.*/, '') : 'Retos'"
       :default-open="false"
     >
-      <PartCuts :part="part" :material="material" @update="cuts => set('cuts', cuts)" />
+      <PartCuts :part="part" :material="material" @update="cuts => set('cuts', cuts)" @trim="emit('trimEnds')" />
     </InspectorSection>
 
     <InspectorSection
@@ -270,11 +329,9 @@ function run(event: Action) {
       <EdgeBandingFields :part="part" :material="material" @update="edges => set('banded_edges', edges)" />
     </InspectorSection>
 
-    <InspectorSection id="part-position" title="Posição" :icon="Move3d" :summary="[part.x_mm, part.y_mm, part.z_mm].map(formatMm).join(' · ')" :default-open="false">
+    <InspectorSection id="part-position" title="Posição" :icon="Move3d" :summary="corner.map(formatMm).join(' · ')" :default-open="false">
       <div class="grid grid-cols-3 gap-2">
-        <NumberField :model-value="part.x_mm" label="X" suffix="mm" @update:model-value="value => setNumber('x_mm', value, -100000)" />
-        <NumberField :model-value="part.y_mm" label="Y" suffix="mm" :min="0" @update:model-value="value => setNumber('y_mm', value)" />
-        <NumberField :model-value="part.z_mm" label="Z" suffix="mm" @update:model-value="value => setNumber('z_mm', value, -100000)" />
+        <NumberField v-for="(name, axis) in AXIS_NAMES" :key="name" :model-value="corner[axis]!" :label="name" suffix="mm" :min="axis === 1 ? 0 : undefined" @update:model-value="value => moveTo(axis as PartAxis, value)" />
       </div>
       <p class="text-muted-foreground text-[11px]">
         Canto esquerdo, de baixo, de trás. A frente do móvel olha para +Z; o chão é Y = 0.

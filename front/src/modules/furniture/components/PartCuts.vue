@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FurniturePart, HingeEdge, Material, PartCut } from '@/types'
+import { ScissorsLineDashed } from '@lucide/vue'
 import { computed } from 'vue'
 import NumberField from '@/components/NumberField.vue'
 import IconToggleGroup from '@/components/editor/IconToggleGroup.vue'
@@ -7,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { featureAxis } from '@/domain/furniture'
 import { MaterialSpec } from '@/domain/material'
 import { AngledCuts } from '@/domain/production'
-import { partBox, steepestAngle } from '@/engine'
+import { ownBox, steepestAngle } from '@/engine'
 import { edgeAxis } from '@/engine/doors'
 import { PART_FACE_OPTIONS } from '@/lib/options'
 
@@ -17,7 +18,11 @@ const props = defineProps<{
   material: Material | undefined
 }>()
 
-const emit = defineEmits<{ update: [cuts: PartCut[]] }>()
+const emit = defineEmits<{
+  update: [cuts: PartCut[]]
+  /** Let what the ends point at say how they're cut. */
+  trim: []
+}>()
 
 const isBar = computed(() => MaterialSpec.of(props.material).isBar)
 const label = computed(() => new AngledCuts(props.part).label)
@@ -49,7 +54,7 @@ function put(end: HingeEdge, change: Partial<PartCut> | null) {
   }
 
   const next = { end, long_side: current?.long_side ?? usualLongSide(end), angle_deg: current?.angle_deg ?? 45, ...change }
-  const limit = Math.floor(steepestAngle(partBox(props.part), next) * 10) / 10
+  const limit = Math.floor(steepestAngle(ownBox(props.part), next) * 10) / 10
   emit('update', [...others, { ...next, angle_deg: Math.min(Math.max(next.angle_deg, 1), Math.max(limit, 1)) }])
 }
 
@@ -60,7 +65,7 @@ function usualLongSide(end: HingeEdge): HingeEdge {
   if (opposite)
     return opposite.long_side
 
-  const box = partBox(props.part)
+  const box = ownBox(props.part)
   const width = (side: HingeEdge) => box.max[edgeAxis(side).axis] - box.min[edgeAxis(side).axis]
 
   return PART_FACE_OPTIONS
@@ -111,9 +116,13 @@ function usualLongSide(end: HingeEdge): HingeEdge {
     <p v-if="label" class="text-xs" data-testid="cuts-label">
       {{ label }}
     </p>
+    <Button size="sm" variant="outline" data-testid="cuts-trim" @click="emit('trim')">
+      <ScissorsLineDashed /> Ajustar pontas às vizinhas
+    </Button>
     <p class="text-muted-foreground text-[11px] leading-snug">
       0° é o corte reto. As medidas da peça vão de ponta a ponta, pelo lado mais comprido. Para fechar um canto,
-      selecione as duas peças e use <strong>Unir em 45°</strong>.
+      selecione as duas peças e use <strong>Unir em 45°</strong>. Entre peças inclinadas, <strong>Ajustar pontas</strong>
+      leva cada ponta até a peça para onde aponta e corta no ângulo dela.
     </p>
   </div>
 </template>

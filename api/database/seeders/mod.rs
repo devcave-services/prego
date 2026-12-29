@@ -11,7 +11,7 @@ pub use workshop::{Workshop, workshop};
 pub async fn database() -> laravel::Result<()> {
     let demo = create!(User::factory() {
         name: "Marceneiro Demo",
-        email: "demo@prego.test",
+        email: "demo@martello.test",
     })
     .await?;
 

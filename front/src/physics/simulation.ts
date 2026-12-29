@@ -4,7 +4,8 @@ import type { MechanismFrame, Quat, RigidTransform, TestLoad } from '@/engine/ki
 import type { Box, Vec3 } from '@/engine'
 import type { FurniturePart, Material, Mounting } from '@/types'
 import { MaterialSpec } from '@/domain/material'
-import { partBox } from '@/engine/geometry'
+import { ownBox, partBox } from '@/engine/geometry'
+import { quaternionOf } from '@/engine/rotation'
 import { applyTransform, loadPoint, rotate, scale, transformAt } from '@/engine/kinematics'
 
 type Rapier = typeof RAPIER
@@ -224,12 +225,12 @@ export class FurnitureSimulation {
   }
 
   private addCollider(part: FurniturePart, body: RigidBody, density: number) {
-    const box = this.boxes.get(part.uid)!
+    const box = ownBox(part)
     const half = [0, 1, 2].map(a => Math.max((box.max[a]! - box.min[a]!) / 2000, 0.0005)) as Vec3
     const center = [0, 1, 2].map(a => (box.max[a]! + box.min[a]!) / 2000) as Vec3
 
     this.world.createCollider(
-      this.rapier.ColliderDesc.cuboid(...half).setTranslation(...center).setDensity(density).setFriction(0.6),
+      this.rapier.ColliderDesc.cuboid(...half).setTranslation(...center).setRotation(quat(quaternionOf(part.rotation))).setDensity(density).setFriction(0.6),
       body,
     )
   }

@@ -3,7 +3,7 @@ import type { Box } from '@/engine/types'
 import type { FasteningSettings, FurniturePart, LoadProfile, ModuleSection, Mounting, PartModule } from '@/types'
 import { jointKey } from '@/domain/furniture'
 import { numberedName, overlaps } from '@/domain/pieces'
-import { clusters, CONTACT_TOLERANCE_MM, findContacts, partBox, thicknessAxis, union } from '@/engine/geometry'
+import { clusters, CONTACT_TOLERANCE_MM, facingAxis, findContacts, partBox, union } from '@/engine/geometry'
 import { uid } from '@/lib/format'
 
 /** Where the tops of wall cabinets line up, over a counter: 1400 mm clear below a 700 mm one. */
@@ -74,7 +74,7 @@ function joinNeighbours({ data }: FurnitureDocument, added: FurniturePart[]): vo
 }
 
 function isSide(part: FurniturePart): boolean {
-  return part.role === 'structure' && thicknessAxis(partBox(part)) === 0
+  return part.role === 'structure' && facingAxis(part) === 0
 }
 
 /** Lines up the top with the wall cabinets already there, clear of what stands below. */
@@ -111,5 +111,5 @@ export function sharedModule(parts: FurniturePart[]): PartModule | null {
 }
 
 function top(parts: FurniturePart[]): number {
-  return Math.max(...parts.map(p => p.y_mm + p.height_mm))
+  return Math.max(...parts.map(p => partBox(p).max[1]))
 }

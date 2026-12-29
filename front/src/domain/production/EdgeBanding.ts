@@ -2,7 +2,7 @@ import type { CutSize } from '@/lib/parts'
 import type { FurniturePart, HingeEdge, Material } from '@/types'
 import { MaterialSpec } from '@/domain/material'
 import { edgeAxis, hingeEdges } from '@/engine/doors'
-import { AXES, extent, partBox, planeAxes, thicknessAxis } from '@/engine/geometry'
+import { AXES, extent, ownBox, planeAxes, thicknessAxis } from '@/engine/geometry'
 import { cutSize } from '@/lib/parts'
 
 const ALL_EDGES: HingeEdge[] = ['left', 'right', 'bottom', 'top', 'back', 'front']
@@ -33,7 +33,7 @@ export class EdgeBanding {
 
   /** The four edges around the part's face. */
   static edgesOf(part: FurniturePart): HingeEdge[] {
-    return hingeEdges(partBox(part))
+    return hingeEdges(ownBox(part))
   }
 
   /** Where tape usually goes: all around doors and drawer fronts, along the front of the rest. */
@@ -69,7 +69,7 @@ export class EdgeBanding {
 
   /** Metres of tape on this part, before any waste. */
   get metres(): number {
-    const box = partBox(this.part)
+    const box = ownBox(this.part)
     const thin = thicknessAxis(box)
 
     return this.edges.reduce((sum, edge) => {
@@ -80,7 +80,7 @@ export class EdgeBanding {
 
   /** "2C 1L": taped edges along the length (C) and the width (L), as cutting services write it. */
   get code(): string {
-    const box = partBox(this.part)
+    const box = ownBox(this.part)
     const [u, v] = planeAxes(thicknessAxis(box))
     const longest = extent(box, u) >= extent(box, v) ? u : v
     const onLength = this.edges.filter(edge => edgeAxis(edge).axis !== longest).length

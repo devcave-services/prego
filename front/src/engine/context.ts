@@ -5,9 +5,10 @@ import type { AnalysisSettings, GapSettings } from './settings'
 import { DEFAULT_FASTENING } from '@/domain/furniture'
 import { MaterialSpec } from '@/domain/material'
 import { Standards } from '@/domain/standards'
-import { center, extent, partBox, thicknessAxis, union } from './geometry'
+import { center, extent, ownBox, partBox, planeAxes, thicknessAxis, union } from './geometry'
 import { hardwareFor } from './hardware'
 import { FastenerPicker } from './joints/FastenerPicker'
+import { ownDirection } from './rotation'
 import { PartSolid } from './solid'
 
 export const GRAVITY = 9.81
@@ -21,6 +22,7 @@ export interface Context {
   input: AnalysisInput
   parts: FurniturePart[]
   byUid: Map<string, FurniturePart>
+  /** Around each part, where it stands. A tilted one doesn't fill its box: its own sizes are in `ownBox`. */
   boxes: Map<string, Box>
   /** What each part is made of. */
   specs: Map<string, MaterialSpec>
@@ -54,10 +56,10 @@ export function createContext(input: AnalysisInput, materials: Map<number, Mater
   const contentKg = new Map<string, number>()
 
   for (const part of parts) {
-    const box = boxes.get(part.uid)!
+    const box = ownBox(part)
     const spec = specs.get(part.uid)!
     selfKg.set(part.uid, spec.massKg([extent(box, 0), extent(box, 1), extent(box, 2)]) * new PartSolid(part).fraction)
-    contentKg.set(part.uid, !spec.isBar && carriesContent(part, box) ? ((extent(box, 0) * extent(box, 2)) / 1e6) * loadKgPerM2 : 0)
+    contentKg.set(part.uid, !spec.isBar && carriesContent(part) ? (faceArea(box) / 1e6) * loadKgPerM2 : 0)
   }
 
   const known = new Set(parts.map(p => p.uid))
@@ -107,13 +109,24 @@ export function capacityOf(ctx: Context, kind: HardwareKind, size: HardwareSize)
   return hardwareFor(kind, size, ctx.materials.values())?.capacity_kg ?? ctx.standards.hardware.capacity(kind, size)
 }
 
-/** Horizontal panels people put things on: shelves, base, top and drawer bottoms. */
-export function carriesContent(part: FurniturePart, box: Box): boolean {
-  return thicknessAxis(box) === 1
+/** Steeper than this (~30°), things slide off a shelf. */
+const LEAST_LEVEL = 0.86
+
+/** Panels people put things on: shelves, base, top and drawer bottoms, level or sloping a little. */
+export function carriesContent(part: FurniturePart): boolean {
+  const box = ownBox(part)
+  const thin = thicknessAxis(box)
+
+  return Math.abs(ownDirection(part, thin)[1]) >= LEAST_LEVEL
     && part.role !== 'door'
     && part.role !== 'back'
-    && extent(box, 0) >= 100
-    && extent(box, 2) >= 100
+    && planeAxes(thin).every(axis => extent(box, axis) >= 100)
+}
+
+/** Area of a panel's face. */
+export function faceArea(box: Box): number {
+  const [u, v] = planeAxes(thicknessAxis(box))
+  return extent(box, u) * extent(box, v)
 }
 
 /** Centre of mass of the parts (and optionally their content, placed 100 mm above each surface). */
@@ -123,7 +136,7 @@ export function centerOfMass(ctx: Context, withContent: boolean): { kg: number, 
 
   for (const part of ctx.parts) {
     const box = ctx.boxes.get(part.uid)!
-    const c = center(box)
+    const c = center(ownBox(part))
     const self = ctx.selfKg.get(part.uid)!
     const content = withContent ? ctx.contentKg.get(part.uid)! : 0
 

@@ -77,7 +77,10 @@ const tabs: Array<{ value: InspectorTab, label: string, icon: typeof Box }> = [
           @save-template="catalog.pieceFromSelected()"
           @duplicate="parts.duplicate()"
           @remove="parts.remove()"
+          @material="id => parts.setMaterial(part!.uid, id)"
           @fit-material="parts.fitToMaterial(part.uid)"
+          @turn="(axis, degrees) => parts.turn(axis, degrees)"
+          @trim-ends="parts.trimEnds(part.uid)"
         />
         <PartGroupProperties
           v-else-if="selectedParts.length > 1"
@@ -88,9 +91,9 @@ const tabs: Array<{ value: InspectorTab, label: string, icon: typeof Box }> = [
           @miter="parts.joinMitred()"
           @save-module="catalog.askModule(selectedUids)"
           @move="offset => parts.move(offset)"
-          @turn="axis => parts.turn(axis)"
+          @turn="(axis, degrees) => parts.turn(axis, degrees)"
           @role="role => parts.setRole(role)"
-          @material="id => parts.setMaterial(id)"
+          @material="(from, to) => parts.swapMaterial(selectedParts, from, to)"
           @duplicate="parts.duplicate()"
           @remove="parts.remove()"
         />
@@ -107,7 +110,7 @@ const tabs: Array<{ value: InspectorTab, label: string, icon: typeof Box }> = [
         <div v-else class="text-muted-foreground space-y-2 p-4 text-sm">
           <p>Selecione uma peça na lista ou no modelo 3D. Com Ctrl ou Shift, o clique soma peças à seleção.</p>
           <p class="text-xs">
-            Peças que se encostam viram ligações automaticamente: o Prego escolhe a fixação
+            Peças que se encostam viram ligações automaticamente: o Martello escolhe a fixação
             (parafuso, minifix, cavilha, solda, dobradiça…), conta quantas e mostra onde vão. Em cada
             ligação dá para trocar o método, a quantidade e a medida.
           </p>
@@ -116,11 +119,13 @@ const tabs: Array<{ value: InspectorTab, label: string, icon: typeof Box }> = [
       <TabsContent value="details" class="mt-0">
         <FurnitureDetails
           v-model="draft"
+          :materials="materials.cuttable"
           :accessory-materials="materials.accessories"
           :overridden="draft.joint_overrides.length"
           :currency="settings.settings.currency"
           :loads="settings.analysis.loads"
           :is-module="subject.isModule"
+          @swap-material="(from, to) => parts.swapMaterial(draft.parts, from, to)"
           @clear-overrides="doc.clearOverrides()"
         />
       </TabsContent>

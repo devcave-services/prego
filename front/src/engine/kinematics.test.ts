@@ -1,4 +1,5 @@
 import type { FurnitureInput, FurniturePart, Mechanism, PartRole } from '@/types'
+import { NO_ROTATION } from '@/engine/rotation'
 import { describe, expect, it } from 'vitest'
 import { furnitureExample } from '@/test/fixtures/catalog'
 import { MDF_WHITE_15, materialsSeed } from '@/test/fixtures/materials'
@@ -10,7 +11,7 @@ const materials = new Map(materialsSeed.map(m => [m.id, m]))
 
 let next = 0
 function part(name: string, size: [number, number, number], at: [number, number, number], role: PartRole = 'structure'): FurniturePart {
-  return { uid: `k${next++}`, name, role, material_id: MDF_WHITE_15, width_mm: size[0], height_mm: size[1], depth_mm: size[2], x_mm: at[0], y_mm: at[1], z_mm: at[2], banded_edges: [], cuts: [], fasteners: [], module: null }
+  return { uid: `k${next++}`, name, role, material_id: MDF_WHITE_15, width_mm: size[0], height_mm: size[1], depth_mm: size[2], x_mm: at[0], y_mm: at[1], z_mm: at[2], rotation: NO_ROTATION, banded_edges: [], cuts: [], fasteners: [], module: null }
 }
 
 function hinge(door: FurniturePart, edge: Mechanism['edge'], limit = 110): Mechanism {

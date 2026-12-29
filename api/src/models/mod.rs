@@ -21,7 +21,7 @@ pub use catalog::{CatalogRecord, Entry, Origin, new_key};
 pub use furniture::{
     Accessory, Fastening, Furniture, FurnitureCategory, HingeEdge, JointMethod, JointOverride, LoadProfile, Mechanism,
     MechanismKind, MetalFastening, Mounting, Part, PartCut, PartFastener, PartFastenerKind, PartModule, PartRole,
-    WoodFastening,
+    PartRotation, WoodFastening,
 };
 pub use furniture_module::{FurnitureModule, ModuleSection};
 pub use hardware_spec::{HardwareKind, HardwareSpec, HardwareUse};

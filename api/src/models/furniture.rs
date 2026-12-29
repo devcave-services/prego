@@ -191,6 +191,7 @@ pub struct Furniture {
 tenant_owned!(Furniture);
 
 /// A rectangular panel or board, sized along X/Y/Z and placed by its minimum corner (the furniture's front faces +Z).
+/// `rotation` then turns it about its own centre; sizes, cuts, edges and fasteners stay the ones from before the turn.
 /// The furniture input checks that `material_id` is one of the user's materials, since only it knows the user.
 #[laravel::input]
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
@@ -215,6 +216,9 @@ pub struct Part {
     pub y_mm: f64,
     #[validate(required)]
     pub z_mm: f64,
+    /// How the part is turned about its own centre, for angles other than 90°: a brace at 45°, splayed legs…
+    #[serde(default)]
+    pub rotation: PartRotation,
     /// Edges finished with tape. Sizes are the finished ones: the cut plan takes off the tape's thickness.
     #[serde(default)]
     #[validate(max_items(4), distinct)]
@@ -230,6 +234,20 @@ pub struct Part {
     /// The module it came with; parts of one module are selected and moved together.
     #[serde(default)]
     pub module: Option<PartModule>,
+}
+
+/// Degrees about the furniture's axes, counterclockwise seen from the tip of each: first X, then Y, then Z. All zero
+/// for a part along the axes; quarter turns swap the part's sizes instead.
+#[laravel::input]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, JsonSchema)]
+#[serde(default)]
+pub struct PartRotation {
+    #[validate(between(-180.0, 180.0))]
+    pub x_deg: f64,
+    #[validate(between(-180.0, 180.0))]
+    pub y_deg: f64,
+    #[validate(between(-180.0, 180.0))]
+    pub z_deg: f64,
 }
 
 /// A module that was added to a piece of furniture.

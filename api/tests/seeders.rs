@@ -107,9 +107,7 @@ async fn the_example_house_is_valid_input(app: Application) -> laravel::Result<(
 async fn the_database_seeder_gives_the_demo_user_the_workshop(app: Application) -> laravel::Result<()> {
     app.seed(seeders::database).await;
 
-    let demo = User::first_where(User::email.eq("demo@prego.test"))
-        .await?
-        .unwrap();
+    let demo = User::first_where(User::email.eq("demo@martello.test")).await?.unwrap();
 
     app.get("/api/materials")
         .acting_as(&demo)

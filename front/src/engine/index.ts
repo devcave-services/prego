@@ -11,6 +11,7 @@ import { checkGaps } from './gaps'
 import { findContacts } from './geometry'
 import { addLines, JointDesigner } from './joints'
 import { FixingDesigner, withFixings } from './manual'
+import { isTilted } from './rotation'
 import { checkCuts } from './solid'
 import { checkFrames } from './frames'
 import { checkHorizontalParts, checkRacking, checkTipping } from './structure'
@@ -23,7 +24,7 @@ export { FixingDesigner } from './manual'
 export { analysisSettings } from './settings'
 export { RULES } from './rules'
 export { STRATEGIES } from './joints'
-export { partBox, snapOffset } from './geometry'
+export { ownBox, partBox, snapOffset } from './geometry'
 export { PartSolid, steepestAngle } from './solid'
 export { defaultHingeLimit, EDGE_LABELS, hingeEdges, swing } from './doors'
 
@@ -94,6 +95,9 @@ export function analyzeFurniture(input: AnalysisInput, materials: Map<number, Ma
   }
 }
 
+/** Tilted, a square end only touches with a corner. */
+const TRIM_HINT = 'Selecione a peça inclinada e use "Ajustar pontas às vizinhas" (aba Peça): as pontas vão até as vizinhas e são cortadas no ângulo certo para assentar.'
+
 function pairKey(uids: string[]): string {
   return [...uids].sort().join('|')
 }
@@ -143,7 +147,9 @@ function floating(ctx: Context, joints: Joint[], supported: Set<string>, explain
       message: group.length === 1
         ? `"${first!.name}" ${touches ? 'só encosta em peças que não estão presas' : 'não encosta em nenhuma peça'} e não está presa ${anchor}.`
         : `${describe(group)} formam um conjunto que não está preso ${anchor}.`,
-      hint: 'Encoste a peça em outra já presa (a junta é criada sozinha), ou no chão/parede conforme a fixação do móvel.',
+      hint: group.length === 1 && isTilted(first!)
+        ? TRIM_HINT
+        : 'Encoste a peça em outra já presa (a junta é criada sozinha), ou no chão/parede conforme a fixação do móvel.',
       part_uids: group.map(p => p.uid),
     }
   })
@@ -190,7 +196,7 @@ function collisionCheck(c: Collision): Check {
     code: 'collision',
     title: 'Peças sobrepostas',
     message: `"${c.a.name}" e "${c.b.name}" ocupam o mesmo espaço (${c.overlap.map(o => fmt(o)).join(' × ')} mm).`,
-    hint: 'Mova ou redimensione uma delas. Encostadas, sem sobrepor, viram uma junta.',
+    hint: isTilted(c.a) || isTilted(c.b) ? TRIM_HINT : 'Mova ou redimensione uma delas. Encostadas, sem sobrepor, viram uma junta.',
     part_uids: [c.a.uid, c.b.uid],
   }
 }

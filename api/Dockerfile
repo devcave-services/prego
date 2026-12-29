@@ -24,16 +24,18 @@ FROM debian:trixie-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 10001 --home-dir /app prego
+    && useradd --system --uid 10001 --home-dir /app martello
 
 WORKDIR /app
-COPY --from=build /app/target/release/api /usr/local/bin/prego-api
+COPY --from=build /app/target/release/api /usr/local/bin/martello-api
 COPY public ./public
+# As telas dos e-mails são lidas do disco, não vão no binário.
+COPY resources ./resources
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 # Um volume novo herda este dono; sem isto, os uploads falhariam por falta de permissão.
-RUN mkdir -p storage/app/private storage/app/public storage/logs && chown -R prego storage
+RUN mkdir -p storage/app/private storage/app/public storage/logs && chown -R martello storage
 
-USER prego
+USER martello
 ENV APP_ENV=production APP_DEBUG=false APP_BASE_PATH=/app SERVER_HOST=0.0.0.0 SERVER_PORT=8000
 EXPOSE 8000
 ENTRYPOINT ["docker-entrypoint.sh"]

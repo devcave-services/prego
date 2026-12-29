@@ -1,8 +1,10 @@
 import type { Vec3 } from '@/engine'
 import type { FurniturePart } from '@/types'
 import * as THREE from 'three'
-import { cutDepth, PartSolid } from '@/engine/solid'
 import { edgeAxis } from '@/engine/doors'
+import { ownBox } from '@/engine/geometry'
+import { untilted } from '@/engine/rotation'
+import { cutDepth, PartSolid } from '@/engine/solid'
 
 export interface CutShape {
   geometry: THREE.BufferGeometry
@@ -16,12 +18,13 @@ export function cutKey(part: FurniturePart, round: boolean): string {
 
 /**
  * The shape of a part with angled cuts, in the same unit space as the shared box
- * (-½…½ on each axis, sized by the mesh's scale).
+ * (-½…½ on each axis, sized by the mesh's scale). The mesh is what tilts it.
  */
 export function cutBox(part: FurniturePart): CutShape {
-  const solid = new PartSolid(part)
+  const solid = new PartSolid(untilted(part))
+  const { min } = ownBox(part)
   const size = sizeOf(part)
-  const unit = (p: Vec3) => p.map((value, a) => (value - solid.box.min[a]!) / size[a]! - 0.5)
+  const unit = (p: Vec3) => p.map((value, a) => (value - min[a]!) / size[a]! - 0.5)
   const positions: number[] = []
   const normals: number[] = []
   const lines = new Map<string, number[]>()
@@ -55,7 +58,7 @@ export function cutCylinder(part: FurniturePart, cylinder: THREE.BufferGeometry)
   const geometry = cylinder.clone()
   geometry.userData = {}
   const size = sizeOf(part)
-  const box = new PartSolid({ ...part, cuts: [] }).box
+  const box = ownBox(part)
   const position = geometry.getAttribute('position') as THREE.BufferAttribute
   const normal = geometry.getAttribute('normal') as THREE.BufferAttribute
   const lengthwise = size.indexOf(Math.max(...size))

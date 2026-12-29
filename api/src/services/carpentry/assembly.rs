@@ -7,7 +7,9 @@ use serde::Serialize;
 use super::carpenter::CarpentryError;
 use super::edge_tape;
 use super::kit::Panel;
-use crate::models::{HingeEdge, JointMethod, JointOverride, Mechanism, MechanismKind, Part, PartModule, PartRole};
+use crate::models::{
+    HingeEdge, JointMethod, JointOverride, Mechanism, MechanismKind, Part, PartModule, PartRole, PartRotation,
+};
 use crate::support::geometry::round;
 
 /// Thinner than any board, so a part this small came out of sizes that don't work.
@@ -113,6 +115,7 @@ impl Assembly {
             x_mm,
             y_mm,
             z_mm,
+            rotation: PartRotation::default(),
             banded_edges: Vec::new(),
             cuts: Vec::new(),
             fasteners: Vec::new(),

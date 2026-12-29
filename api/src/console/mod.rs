@@ -1,5 +1,6 @@
 mod front_contract;
 mod inspire;
+mod mail_test;
 mod user_admin;
 
 use laravel::schedule::{self, Schedule};

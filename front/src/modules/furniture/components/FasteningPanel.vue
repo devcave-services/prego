@@ -73,7 +73,7 @@ const grouped = computed(() => groups
         </li>
       </ul>
       <p v-else class="text-muted-foreground text-xs">
-        Encoste as peças umas nas outras para o Prego prever as fixações.
+        Encoste as peças umas nas outras para o Martello prever as fixações.
       </p>
       <Button v-if="updates.length" variant="outline" size="sm" @click="emit('apply', updates)">
         <PackageCheck /> Levar {{ updates.length }} {{ updates.length === 1 ? 'item' : 'itens' }} para o orçamento

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppLogo from '@/components/AppLogo.vue'
-import { NailIcon } from '@/components/icons/nail'
+import { Hammer } from '@lucide/vue'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 defineProps<{
@@ -14,12 +14,12 @@ defineProps<{
     <aside class="bg-primary text-cream relative hidden flex-col justify-between overflow-hidden rounded-xl p-10 lg:flex">
       <div class="flex items-center gap-3">
         <AppLogo class="ring-cream/35 size-11 rounded-[22%] ring-2" />
-        <span class="text-2xl font-bold tracking-tight">Prego</span>
+        <span class="text-2xl font-bold tracking-tight">Martello</span>
       </div>
-      <NailIcon class="absolute -top-8 -right-16 size-120 opacity-15 xl:size-140" stroke-width="1" />
+      <Hammer class="absolute -top-8 -right-16 size-120 opacity-15 xl:size-140" stroke-width="1" />
       <div class="relative max-w-md space-y-4">
         <p class="text-5xl leading-[1.05] font-bold tracking-tight text-balance xl:text-6xl">
-          Do projeto ao último prego.
+          Do projeto à última martelada.
         </p>
         <p class="text-base text-pretty text-cream">
           Desenhe o móvel, saiba quanto custa e onde vai cada corte, e veja como fica na casa.
@@ -31,7 +31,7 @@ defineProps<{
       <div class="w-full max-w-sm space-y-6">
         <div class="flex items-center justify-center gap-2.5 lg:hidden">
           <AppLogo class="size-11" />
-          <span class="text-2xl font-bold tracking-tight">Prego</span>
+          <span class="text-2xl font-bold tracking-tight">Martello</span>
         </div>
 
         <Card class="py-6">

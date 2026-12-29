@@ -1,6 +1,6 @@
 import type { FurniturePart, PartCut } from '@/types'
 import { edgeAxis } from '@/engine/doors'
-import { partBox } from '@/engine/geometry'
+import { ownBox } from '@/engine/geometry'
 import { cutDepth } from '@/engine/solid'
 
 /** Orders of the three axes, and whether each is a rotation (1) or a mirror (-1). */
@@ -58,13 +58,13 @@ export class AngledCuts {
     if (!ends.length || (ends.length === 2 && ends[0]!.long_side !== ends[1]!.long_side))
       return null
 
-    const box = partBox(this.part)
+    const box = ownBox(this.part)
     return Math.round((Math.max(...this.size) - ends.reduce((sum, c) => sum + cutDepth(box, this.cuts, c), 0)) * 10) / 10
   }
 
   /** The two ends of a bar as drawn on the cut plan, lying down. */
   get barEnds(): [SlantedEnd | null, SlantedEnd | null] {
-    const box = partBox(this.part)
+    const box = ownBox(this.part)
     const end = (side: 1 | -1): SlantedEnd | null => {
       const cut = this.cuts.find(c => edgeAxis(c.end).axis === this.lengthAxis && edgeAxis(c.end).side === side)
       return cut ? { depth: cutDepth(box, this.cuts, cut), longAbove: edgeAxis(cut.long_side).side === 1 } : null

@@ -6,7 +6,8 @@ import type { HardwareUpdate } from '@/engine/hardware'
 import type { FurniturePart, PartFastener } from '@/types'
 import { toast } from 'vue-sonner'
 import { applyHardware } from '@/engine/hardware'
-import { formatNumber } from '@/lib/format'
+import { formatDims, formatNumber } from '@/lib/format'
+import { boundingBox } from '@/lib/parts'
 import { useMaterialsStore } from '@/stores'
 import { partClipboard } from './partClipboard'
 
@@ -45,8 +46,27 @@ export class PartActions {
     this.selection.select(null)
   }
 
-  turn(axis: PartAxis): void {
-    this.doc.value.turnParts(this.selection.uids, axis)
+  turn(axis: PartAxis, degrees = 90): void {
+    this.doc.value.turnParts(this.selection.uids, axis, degrees)
+  }
+
+  /** The ends of the part taken to its neighbours, cut to lie flat against them. */
+  trimEnds(uid: string): void {
+    const trim = this.doc.value.trimEnds(uid)
+    if (!trim)
+      return
+
+    if (trim.against.length) {
+      toast.success(`${trim.against.length === 1 ? 'Ponta ajustada' : 'Pontas ajustadas'} a ${trim.against.join(' e ')}.`, {
+        description: trim.against.length === 1 ? 'A outra ponta ficou como estava. Ctrl+Z desfaz.' : 'Cortadas no ângulo certo para assentar. Ctrl+Z desfaz.',
+      })
+    }
+    else if (trim.twisted) {
+      toast.error('Um corte só não assenta estas pontas.', { description: 'A peça chega na vizinha inclinada em dois sentidos: deixe um dos ângulos reto.' })
+    }
+    else {
+      toast.error('As pontas não apontam para nenhuma peça.', { description: 'Aponte a peça para o que ela deve encostar, a menos de 40 cm, e tente de novo.' })
+    }
   }
 
   move(offset: readonly [number, number, number]): void {
@@ -61,16 +81,45 @@ export class PartActions {
     this.doc.value.setOnAll(this.selection.uids, { role })
   }
 
-  setMaterial(id: number): void {
-    this.doc.value.setOnAll(this.selection.uids, { material_id: id })
-    this.selection.uids.forEach(uid => this.fitToMaterial(uid))
+  /** The part made of another material; the rest of the furniture made of the old one can go along. */
+  setMaterial(uid: string, id: number): void {
+    const part = this.doc.value.part(uid)
+    if (!part || part.material_id === id)
+      return
+
+    const alike = this.doc.value.parts.filter(p => p.uid !== uid && p.material_id === part.material_id).map(p => p.uid)
+    this.refit([uid], id, alike)
   }
 
+  /** Every one of these parts made of one material goes to another: the sheet of a whole furniture, say. */
+  swapMaterial(parts: FurniturePart[], from: number, to: number): void {
+    if (from !== to)
+      this.refit(parts.filter(p => p.material_id === from).map(p => p.uid), to)
+  }
+
+  /** The thickness or section its material has, for a part whose size is off. */
   fitToMaterial(uid: string): void {
     const part = this.doc.value.part(uid)
-    const material = part && this.materials.find(part.material_id)
-    if (material)
-      this.doc.value.fitToMaterial(uid, material)
+    if (part)
+      this.refit([uid], part.material_id)
+  }
+
+  /** Gives the parts a material and says what followed; `alike` are others that may want the same. */
+  private refit(uids: string[], id: number, alike: string[] = []): void {
+    const material = this.materials.find(id)
+    if (!material || !uids.length)
+      return
+
+    const { followed } = this.doc.value.setMaterial(uids, material, this.materials.byId)
+    if (!followed.length && !alike.length && uids.length === 1)
+      return
+
+    const { width_mm, height_mm, depth_mm } = boundingBox(this.doc.value.parts)
+    const neighbours = followed.length === 1 ? '1 peça vizinha acompanhou. ' : followed.length ? `${followed.length} peças vizinhas acompanharam. ` : ''
+    toast.success(uids.length === 1 ? `A peça agora é de ${material.name}.` : `${uids.length} peças agora são de ${material.name}.`, {
+      description: `${neighbours}Por fora: ${formatDims(width_mm, height_mm, depth_mm)}. Ctrl+Z desfaz.`,
+      ...(alike.length ? { action: { label: alike.length === 1 ? 'Trocar na outra' : `Trocar nas outras ${alike.length}`, onClick: () => this.refit(alike, id) } } : {}),
+    })
   }
 
   /** Into pieces that fit the stock. */

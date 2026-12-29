@@ -128,7 +128,7 @@ function setNumber(field: keyof typeof LIMITS, value: number | null) {
             Quantidade e medidas
           </h3>
           <p class="text-muted-foreground -mt-1 text-xs">
-            Em branco, o Prego decide: quantidade {{ spacingHint }}, medida pela espessura das peças.
+            Em branco, o Martello decide: quantidade {{ spacingHint }}, medida pela espessura das peças.
           </p>
           <div class="grid gap-3 sm:grid-cols-3">
             <NumberField

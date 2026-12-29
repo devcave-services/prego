@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PartAxis } from '@/domain/furniture'
 import type { FurniturePart, Material, PartRole } from '@/types'
-import { Copy, Layers, Move3d, PackagePlus, RotateCw, Ruler, Shapes, Trash2, TriangleRight } from '@lucide/vue'
+import { Copy, Layers, Move3d, PackagePlus, Ruler, Shapes, Trash2, TriangleRight } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import NumberField from '@/components/NumberField.vue'
 import IconToggleGroup from '@/components/editor/IconToggleGroup.vue'
@@ -11,7 +11,8 @@ import { groupBox, sizeOf, stretchableAxes } from '@/domain/furniture'
 import { MaterialSpec } from '@/domain/material'
 import { formatDims } from '@/lib/format'
 import { PART_ROLE_OPTIONS } from '@/lib/options'
-import MaterialPicker from '@/modules/furniture/components/MaterialPicker.vue'
+import TurnButtons from '@/modules/furniture/components/TurnButtons.vue'
+import UsedMaterials from '@/modules/furniture/components/UsedMaterials.vue'
 
 /** The inspector for several parts at once: what they share can be read and set for all of them. */
 const props = defineProps<{
@@ -26,9 +27,10 @@ const emit = defineEmits<{
   /** Close the corners they form at an angle. */
   miter: []
   move: [offset: [number, number, number]]
-  turn: [axis: PartAxis]
+  turn: [axis: PartAxis, degrees: number]
   role: [role: PartRole]
-  material: [id: number]
+  /** The ones made of a material, made of another. */
+  material: [from: number, to: number]
   /** Keeps them as a module, to use again. */
   saveModule: []
   duplicate: []
@@ -53,7 +55,6 @@ const sizes = computed(() => AXES.map((entry) => {
   return { ...entry, able: able.length, value: common(able.map(p => sizeOf(p)[entry.axis])) }
 }))
 const role = computed(() => common(props.parts.map(p => p.role)))
-const material = computed(() => common(props.parts.map(p => p.material_id)))
 
 function common<T>(values: T[]): T | null {
   return values.length && values.every(v => v === values[0]) ? values[0]! : null
@@ -121,7 +122,7 @@ function moveTo(axis: PartAxis, value: number | null) {
         <NumberField
           v-for="a in AXES"
           :key="a.name"
-          :model-value="box.min[a.axis]"
+          :model-value="Math.round(box.min[a.axis] * 10) / 10"
           :label="a.position"
           suffix="mm"
           :min="a.axis === 1 ? 0 : undefined"
@@ -129,25 +130,11 @@ function moveTo(axis: PartAxis, value: number | null) {
           @update:model-value="value => moveTo(a.axis, value)"
         />
       </div>
-      <div class="flex items-center gap-1">
-        <span class="text-muted-foreground mr-auto text-xs">Girar o conjunto 90° em torno de</span>
-        <Button v-for="a in AXES" :key="a.name" size="xs" variant="outline" :aria-label="`Girar o conjunto 90° em torno de ${a.name}`" @click="emit('turn', a.axis)">
-          <RotateCw /> {{ a.name }}
-        </Button>
-      </div>
+      <TurnButtons subject="o conjunto" @turn="(axis, degrees) => emit('turn', axis, degrees)" />
     </InspectorSection>
 
-    <InspectorSection id="group-material" title="Material" :icon="Layers" :summary="material === null ? 'Vários' : undefined">
-      <MaterialPicker
-        :model-value="material"
-        :materials="materials"
-        :currency="currency"
-        title="Material das peças"
-        @update:model-value="value => value !== null && emit('material', value)"
-      />
-      <p class="text-muted-foreground text-[11px] leading-snug">
-        Trocar o material ajusta a espessura ou a seção de cada peça à dele.
-      </p>
+    <InspectorSection id="group-material" title="Material" :icon="Layers">
+      <UsedMaterials :parts="parts" :materials="materials" :currency="currency" @swap="(from, to) => emit('material', from, to)" />
     </InspectorSection>
 
     <InspectorSection id="group-role" title="Função" :icon="Shapes" :summary="role === null ? 'Várias' : undefined">

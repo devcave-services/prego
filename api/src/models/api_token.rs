@@ -72,6 +72,17 @@ impl ApiToken {
         Self::first_where(Self::token.eq(digest(plain_text))).await
     }
 
+    /// Ends every login of the user; the programs they connected stay.
+    pub async fn log_out_everywhere(user: &User) -> laravel::Result<()> {
+        Self::query()
+            .filter(Self::user_id.eq(user.id))
+            .filter(Self::kind.eq(TokenKind::Web))
+            .delete()
+            .await?;
+
+        Ok(())
+    }
+
     pub async fn revoke(plain_text: &str) -> laravel::Result<()> {
         Self::query()
             .filter(Self::token.eq(digest(plain_text)))

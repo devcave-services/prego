@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Armchair, Boxes, Building2, House, LayoutDashboard, LayoutGrid, Moon, PanelLeft, Plug, Settings, ShieldCheck, Sun } from '@lucide/vue'
+import { Armchair, Boxes, House, LayoutDashboard, LayoutGrid, Moon, PanelLeft, Settings, ShieldCheck, Sun } from '@lucide/vue'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import {
@@ -28,21 +28,15 @@ const { isMobile, state, toggleSidebar } = useSidebar()
 
 const projectItems = [
   { title: 'Painel', to: '/', icon: LayoutDashboard },
-  { title: 'Materiais', to: '/materiais', icon: Boxes },
   { title: 'Móveis', to: '/moveis', icon: Armchair },
-  { title: 'Módulos', to: '/modulos', icon: LayoutGrid },
   { title: 'Montagem da casa', to: '/montagem', icon: House },
-]
-const tenantItems = [
-  { title: 'Pessoas e convites', to: '/empresa', icon: Building2 },
-  { title: 'Conectar via MCP', to: '/mcp', icon: Plug },
-  { title: 'Configurações', to: '/configuracoes', icon: Settings },
+  { title: 'Materiais', to: '/materiais', icon: Boxes },
+  { title: 'Módulos', to: '/modulos', icon: LayoutGrid },
 ]
 const adminItems = [{ title: 'Catálogo compartilhado', to: '/administracao', icon: ShieldCheck }]
 
 const groups = computed(() => [
   { title: 'Projeto', items: projectItems },
-  { title: 'Empresa', items: tenantItems },
   ...(auth.isAdmin ? [{ title: 'Administração', items: adminItems }] : []),
 ])
 
@@ -81,6 +75,14 @@ function isActive(to: string): boolean {
 
     <SidebarFooter>
       <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton as-child :is-active="isActive('/configuracoes')" tooltip="Configurações">
+            <RouterLink to="/configuracoes" data-testid="open-settings">
+              <Settings />
+              <span>Configurações</span>
+            </RouterLink>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
         <SidebarMenuItem v-if="!isMobile">
           <SidebarMenuButton :tooltip="state === 'collapsed' ? 'Abrir menu' : 'Recolher menu'" data-testid="toggle-menu" @click="toggleSidebar()">
             <PanelLeft />

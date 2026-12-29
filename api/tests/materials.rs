@@ -1,6 +1,8 @@
 mod support;
 
-use app::models::{Furniture, FurnitureCategory, Material, MaterialKind, MaterialUnit, Member, Part, PartRole};
+use app::models::{
+    Furniture, FurnitureCategory, Material, MaterialKind, MaterialUnit, Member, Part, PartRole, PartRotation,
+};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -133,6 +135,7 @@ async fn materials_used_by_furniture_cannot_be_deleted(app: Application) -> lara
             y_mm: 0.0,
             z_mm: 0.0,
             banded_edges: vec![],
+            rotation: PartRotation::default(),
             cuts: vec![],
             fasteners: vec![],
             module: None,

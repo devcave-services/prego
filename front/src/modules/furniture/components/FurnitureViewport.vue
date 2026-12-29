@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { QuarterRotation } from '@/domain/furniture'
 import type { FastenerKind, FastenerMarker, ManualFixing, SlideRail, Vec3 } from '@/engine'
 import type { MechanismFrame, RigidTransform } from '@/engine/kinematics'
+import type { Matrix } from '@/engine/rotation'
 import type { FurnitureSimulation } from '@/physics/simulation'
 import type { FaceHandle } from '@/three/ResizeHandles'
 import type { CameraView, DesignerGizmo } from '@/modules/furniture/designer/DesignerView'
@@ -19,6 +19,7 @@ import { groupBox, GroupStretch } from '@/domain/furniture'
 import { MaterialSpec } from '@/domain/material'
 import { partBox, snapOffset } from '@/engine'
 import { valueToward } from '@/engine/kinematics'
+import { isTilted, quaternionOf } from '@/engine/rotation'
 import { hardwareKindLabels, formatMm, formatNumber } from '@/lib/format'
 import { boundingBox } from '@/lib/parts'
 import { clearGroup } from '@/three/dispose'
@@ -72,8 +73,8 @@ const emit = defineEmits<{
   changeObject: [uid: string, patch: Partial<SceneObject>]
   /** The selection dragged by this much (mm). */
   move: [offset: Vec3]
-  /** The selection turned by the rotate gizmo (quarter turns, row-major 3 × 3). */
-  rotate: [matrix: QuarterRotation]
+  /** The selection turned by the rotate gizmo (row-major 3 × 3). */
+  rotate: [matrix: Matrix]
   /** What dragging a face turned the selected parts into. */
   resize: [parts: FurniturePart[]]
   /** A fastener put on a part, or moved to another spot (maybe of another part). */
@@ -93,6 +94,8 @@ const testing = defineModel<boolean>('testing', { default: false })
 const gizmo = defineModel<DesignerGizmo>('gizmo', { default: 'move' })
 
 const SNAP_MM = 10
+/** Steps of the rotate gizmo with and without the magnet. */
+const TURN_STEPS_DEG = { snapped: 15, free: 1 }
 const fastenerChoice = ref<FastenerChoice>({ kind: 'screw', diameter_mm: null, length_mm: null })
 
 const views: Array<{ value: CameraView, label: string, from: THREE.Vector3 }> = [
@@ -133,8 +136,6 @@ viewport.scene.add(pivot)
 
 const transform = new TransformControls(viewport.perspective, canvas)
 transform.setTranslationSnap(0.001)
-// Parts are boxes along the axes: they turn in quarter turns...
-transform.setRotationSnap(Math.PI / 2)
 transform.size = 0.8
 viewport.scene.add(transform.getHelper())
 
@@ -228,8 +229,12 @@ function dragSelection() {
     emit('move', offset)
 }
 
+/** How far the rotate gizmo has turned, while it's held (degrees). */
+const turning = ref<number | null>(null)
+
 /** Swings the selected meshes with the rotate gizmo, as one block. */
 function previewTurn() {
+  turning.value = Math.round(THREE.MathUtils.radToDeg(pivot.quaternion.angleTo(new THREE.Quaternion())))
   const box = groupBox(selectedParts.value)
   const centre = new THREE.Vector3(...box.max.map((max, i) => mm(max + box.min[i]!) / 2) as Vec3)
 
@@ -242,11 +247,12 @@ function previewTurn() {
       .sub(centre)
       .applyQuaternion(pivot.quaternion)
       .add(centre)
-    mesh.quaternion.copy(pivot.quaternion)
+    mesh.quaternion.set(...quaternionOf(part.rotation)).premultiply(pivot.quaternion)
   }
 }
 
 transform.addEventListener('mouseUp', () => {
+  turning.value = null
   if (transform.mode !== 'rotate' || !selectedParts.value.length)
     return
 
@@ -274,18 +280,21 @@ function syncParts() {
     return
   }
   transform.setMode(gizmo.value === 'rotate' ? 'rotate' : 'translate')
-  transform.setRotationSnap(Math.PI / 2)
+  transform.setRotationSnap(THREE.MathUtils.degToRad(magnet.value ? TURN_STEPS_DEG.snapped : TURN_STEPS_DEG.free))
   transform.showX = transform.showY = transform.showZ = true
 
-  const box = groupBox(selectedParts.value)
   if (gizmo.value === 'resize') {
     transform.detach()
-    handles.show(box, GroupStretch.axes(selectedParts.value, props.materials))
+    // A part alone is stretched along itself, however it's tilted...
+    const [part, ...others] = selectedParts.value
+    const tilt = new THREE.Quaternion(...(others.length ? [] : quaternionOf(part!.rotation)))
+    handles.show(GroupStretch.boxOf(selectedParts.value), GroupStretch.axes(selectedParts.value, props.materials), tilt)
     handles.update(viewport.activeCamera())
     return
   }
 
   handles.hide()
+  const box = groupBox(selectedParts.value)
   pivot.position.set(...box.max.map((max, i) => mm(max + box.min[i]!) / 2) as Vec3)
   if (transform.object !== pivot)
     transform.attach(pivot)
@@ -355,9 +364,9 @@ const boundsKey = computed(() => {
 /** Box of the parts at rest (doors closed), so the camera and dimensions do not jump while testing. */
 function partsBox(): THREE.Box3 {
   const box = new THREE.Box3()
-  for (const part of props.parts) {
-    box.expandByPoint(new THREE.Vector3(mm(part.x_mm), mm(part.y_mm), mm(part.z_mm)))
-    box.expandByPoint(new THREE.Vector3(mm(part.x_mm + part.width_mm), mm(part.y_mm + part.height_mm), mm(part.z_mm + part.depth_mm)))
+  for (const { min, max } of props.parts.map(partBox)) {
+    box.expandByPoint(new THREE.Vector3(...min.map(mm) as Vec3))
+    box.expandByPoint(new THREE.Vector3(...max.map(mm) as Vec3))
   }
   return box
 }
@@ -425,7 +434,7 @@ function placeLoad(at: Vec3 | null) {
 watch(() => [props.parts, props.materials, props.selectedUids, props.levels, xray.value, props.transforms, testing.value, props.simulation], syncParts, { deep: true, immediate: true })
 watch(() => [props.objects, props.selectedObjectUid, models.revision.value, testing.value], syncObjects, { deep: true, immediate: true })
 watch(() => props.rails, syncRails, { immediate: true })
-watch(gizmo, applyGizmo)
+watch([gizmo, magnet], applyGizmo)
 watch(() => [props.markers, props.highlighted, showFasteners.value, testing.value], syncMarkers, { immediate: true })
 watch(boundsKey, syncFrame, { immediate: true })
 watch(() => [props.loadAt, testing.value, props.simulation, props.loadKg], () => {
@@ -625,7 +634,8 @@ function startResize(event: PointerEvent) {
   if (!selectedParts.value.length || !handle || !face)
     return
 
-  const direction = new THREE.Vector3().setComponent(handle.axis, 1)
+  // Along the part's own axis, always towards its far face...
+  const direction = handles.directionOf(handle)!.multiplyScalar(handle.side)
   const grabbedAt = alongAxis(event, face, direction)
   if (grabbedAt === null)
     return
@@ -656,7 +666,8 @@ function moveResize(event: PointerEvent) {
   const { axis } = current.handle
   let coordinate = Math.round(current.stretch.start + toMm(at - current.grabbedAt))
   // Pull the face onto nearby faces of other parts (and the floor and the wall)...
-  if (magnet.value) {
+  // (a tilted part is stretched along itself, where the others' faces don't line up)
+  if (magnet.value && !(selectedParts.value.length === 1 && isTilted(selectedParts.value[0]!))) {
     const targets = [0, ...props.parts.filter(p => !selected.value.has(p.uid)).map(partBox).flatMap(b => [b.min[axis], b.max[axis]])]
     const nearest = targets.reduce((best, t) => (Math.abs(t - coordinate) < Math.abs(best - coordinate) ? t : best), Number.POSITIVE_INFINITY)
     if (Math.abs(nearest - coordinate) <= SNAP_MM)
@@ -684,7 +695,7 @@ const resizeReadout = computed(() => {
 
   const { axis } = current.handle
   const [part, ...others] = selectedParts.value
-  const box = groupBox(selectedParts.value)
+  const box = GroupStretch.boxOf(selectedParts.value)
   const isBar = !others.length && MaterialSpec.of(props.materials.get(part!.material_id)).isBar
   return { label: isBar ? 'Comprimento' : AXIS_LABELS[axis], value: box.max[axis] - box.min[axis] }
 })
@@ -727,7 +738,7 @@ defineExpose({ setView, surfaceFor })
 
 const gizmos: Array<{ value: DesignerGizmo, icon: typeof Move, label: string, shortcut: string, hint: string, help: string }> = [
   { value: 'move', icon: Move, label: 'Mover', shortcut: 'G', hint: 'Arraste as peças ou o modelo 3D selecionado pelas setas.', help: 'Arraste pelas setas para mover' },
-  { value: 'rotate', icon: RotateCw, label: 'Girar', shortcut: 'E', hint: 'Gire pelos anéis, de 90° em 90°. R gira 90° na vertical.', help: 'Gire pelos anéis, de 90° em 90°' },
+  { value: 'rotate', icon: RotateCw, label: 'Girar', shortcut: 'E', hint: 'Gire pelos anéis: de 15° em 15° com o ímã, de 1° em 1° sem ele. R gira 90° na vertical.', help: 'Gire pelos anéis, de 15° em 15° (de 1° em 1° sem o ímã)' },
   { value: 'resize', icon: Scaling, label: 'Esticar', shortcut: 'S', hint: 'Puxe as setas das faces para esticar ou encurtar a peça; a face oposta fica no lugar.', help: 'Puxe as setas das faces para esticar ou encurtar' },
   { value: 'fasten', icon: Crosshair, label: 'Fixar', shortcut: 'P', hint: 'Ponha parafusos, rebites, solda ou cavilhas no ponto exato, clicando na peça.', help: 'Clique numa peça para prender' },
 ]
@@ -851,6 +862,15 @@ const toggles = computed(() => [
     >
       <span class="text-muted-foreground">{{ resizeReadout.label }}</span>
       <span class="ml-2 font-semibold tabular-nums">{{ formatMm(resizeReadout.value) }} mm</span>
+    </div>
+
+    <div
+      v-if="turning !== null"
+      class="bg-card/90 pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 rounded-lg border px-3 py-1.5 text-sm shadow-sm backdrop-blur"
+      data-testid="turn-readout"
+    >
+      <span class="text-muted-foreground">Giro</span>
+      <span class="ml-2 font-semibold tabular-nums">{{ turning }}°</span>
     </div>
 
     <div

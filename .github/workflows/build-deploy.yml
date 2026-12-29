@@ -1,6 +1,6 @@
 name: Build & Deploy
 
-# Compila as duas imagens Docker (API em Rust e front em Vue) nos runners do
+# Compila as três imagens Docker (API em Rust, front em Vue e o site) nos runners do
 # GitHub (RAM à vontade — sem OOM como no servidor Dokploy), publica-as no GHCR e
 # depois pede ao Dokploy que faça o redeploy. O servidor Dokploy nunca compila
 # nada; limita-se a fazer pull e a servir (ver `docker-compose.production.yml`).
@@ -25,8 +25,10 @@ jobs:
             context: api
           - name: front
             context: front
+          - name: site
+            context: site
     env:
-      # ghcr.io/devcave-services/prego-api e ghcr.io/devcave-services/prego-front
+      # ghcr.io/devcave-services/prego-api, prego-front e prego-site
       IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.name }}
     permissions:
       contents: read
@@ -62,7 +64,7 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
-  # Só depois das duas imagens: a API e o front mudam juntos.
+  # Só depois de todas as imagens: a API e o front mudam juntos.
   deploy:
     needs: build-and-push
     runs-on: ubuntu-latest

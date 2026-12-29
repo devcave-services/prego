@@ -1,7 +1,7 @@
 import type { FunctionalComponent, SVGAttributes } from 'vue'
 import { h } from 'vue'
 
-/** The nail ("prego") of the brand as an outline, drawn like the lucide icons (24 × 24, stroke = currentColor). */
+/** A nail, drawn like the lucide icons (24 × 24, stroke = currentColor). */
 export const NailIcon: FunctionalComponent<SVGAttributes> = (_, { attrs }) => h('svg', {
   'xmlns': 'http://www.w3.org/2000/svg',
   'width': 24,

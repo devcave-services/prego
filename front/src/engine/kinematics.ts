@@ -3,7 +3,8 @@ import type { FurniturePart, Material, MechanismKind, Mounting } from '@/types'
 import type { AnalysisInput, Box, ResolvedMechanism, Vec3 } from './types'
 import { capacityOf, createContext, GRAVITY } from './context'
 import { edgeAxis, hingeEdges, swing } from './doors'
-import { center, extent, partBox, planeAxes, thicknessAxis, union } from './geometry'
+import { center, extent, ownBox, partBox, planeAxes, thicknessAxis, union } from './geometry'
+import { ownDirection } from './rotation'
 
 /** Unit quaternion `[x, y, z, w]`. */
 export type Quat = [number, number, number, number]
@@ -170,7 +171,7 @@ interface Obb {
 interface Obstacle {
   uid: string
   name: string
-  box: Box
+  shape: Obb
   /** Mechanism the part belongs to (posed with it), if any. */
   frame: string | null
 }
@@ -178,7 +179,8 @@ interface Obstacle {
 export interface MotionScene {
   frames: MechanismFrame[]
   obstacles: Obstacle[]
-  boxes: Map<string, Box>
+  /** Every part at rest. */
+  shapes: Map<string, Obb>
   /** The furniture stands on the floor (Y = 0) / hangs on the wall (Z = 0). */
   floor: boolean
   wall: boolean
@@ -187,11 +189,12 @@ export interface MotionScene {
 export function createMotionScene(parts: FurniturePart[], mechanisms: ResolvedMechanism[], mounting: Mounting): MotionScene {
   const frames = mechanismFrames(parts, mechanisms)
   const frameOf = new Map(frames.flatMap(f => f.partUids.map(uid => [uid, f.uid] as const)))
+  const shapes = new Map(parts.map(p => [p.uid, obbOf(p)]))
 
   return {
     frames,
-    obstacles: parts.map(p => ({ uid: p.uid, name: p.name, box: partBox(p), frame: frameOf.get(p.uid) ?? null })),
-    boxes: new Map(parts.map(p => [p.uid, partBox(p)])),
+    obstacles: parts.map(p => ({ uid: p.uid, name: p.name, shape: shapes.get(p.uid)!, frame: frameOf.get(p.uid) ?? null })),
+    shapes,
     floor: true,
     wall: mounting !== 'floor',
   }
@@ -207,7 +210,7 @@ export function blockerAt(scene: MotionScene, frameUid: string, value: number, v
   const transforms = new Map(scene.frames.map(f => [f.uid, f.uid === frameUid ? own : transformAt(f, values.get(f.uid) ?? 0)]))
 
   for (const uid of frame.partUids) {
-    const moving = obbOf(scene.boxes.get(uid)!, own)
+    const moving = moved(scene.shapes.get(uid)!, own)
 
     if (scene.floor && !ignore.has('floor') && lowest(moving, 1) < -TOUCH_TOLERANCE_MM)
       return 'o chão'
@@ -219,7 +222,7 @@ export function blockerAt(scene: MotionScene, frameUid: string, value: number, v
         continue
 
       const tr = obstacle.frame ? transforms.get(obstacle.frame) : undefined
-      if (overlaps(moving, obbOf(obstacle.box, tr)))
+      if (overlaps(moving, moved(obstacle.shape, tr)))
         return `"${obstacle.name}"`
     }
   }
@@ -273,19 +276,27 @@ function blockedBy(scene: MotionScene, frame: MechanismFrame, value: number, val
   const other = obstacle.frame ? scene.frames.find(f => f.uid === obstacle.frame) : undefined
   const tr = other ? transformAt(other, values.get(other.uid) ?? 0) : undefined
 
-  return frame.partUids.some(uid => overlaps(obbOf(scene.boxes.get(uid)!, own), obbOf(obstacle.box, tr)))
+  return frame.partUids.some(uid => overlaps(moved(scene.shapes.get(uid)!, own), moved(obstacle.shape, tr)))
 }
 
-function obbOf(box: Box, tr?: RigidTransform): Obb {
-  const c = center(box)
-  const half: Vec3 = [extent(box, 0) / 2, extent(box, 1) / 2, extent(box, 2) / 2]
-  if (!tr)
-    return { c, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half }
+function obbOf(part: FurniturePart): Obb {
+  const box = ownBox(part)
 
   return {
-    c: applyTransform(tr, c),
-    axes: [rotate(tr.q, [1, 0, 0]), rotate(tr.q, [0, 1, 0]), rotate(tr.q, [0, 0, 1])],
-    half,
+    c: center(box),
+    axes: [ownDirection(part, 0), ownDirection(part, 1), ownDirection(part, 2)],
+    half: [extent(box, 0) / 2, extent(box, 1) / 2, extent(box, 2) / 2],
+  }
+}
+
+function moved(shape: Obb, tr?: RigidTransform): Obb {
+  if (!tr)
+    return shape
+
+  return {
+    c: applyTransform(tr, shape.c),
+    axes: shape.axes.map(axis => rotate(tr.q, axis)) as Obb['axes'],
+    half: shape.half,
   }
 }
 
@@ -382,7 +393,7 @@ export function poseStatics(
   const masses: Array<{ kg: number, at: Vec3 }> = []
 
   for (const part of ctx.parts) {
-    const c = center(ctx.boxes.get(part.uid)!)
+    const c = center(ownBox(part))
     const tr = transforms.get(part.uid)
     masses.push({ kg: ctx.selfKg.get(part.uid)!, at: tr ? applyTransform(tr, c) : c })
   }

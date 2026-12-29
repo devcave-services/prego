@@ -6,15 +6,20 @@ use serde_json::json;
 
 use crate::http::guards::ApiTokens;
 use crate::http::handlers::{
-    api_tokens, assistant, builds, current_user, furniture, furniture_assistant, furniture_modules, houses,
-    invitations, material_imports, materials, memberships, model_library, module_summaries, part_templates,
-    received_invitations, registrations, room_types, sample_data, scene_models, sessions, settings, standards, tenant,
-    tenants, textures,
+    api_tokens, assistant, builds, contact_messages, current_user, furniture, furniture_assistant, furniture_modules,
+    houses, invitations, mail, material_imports, materials, memberships, model_library, module_summaries,
+    part_templates, password_resets, received_invitations, registrations, room_types, sample_data, scene_models,
+    sessions, settings, standards, tenant, tenants, textures,
 };
 use crate::http::middleware::{admins_only, identify_member};
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
+
+    route.get("/mail", mail::show);
+    route
+        .post("/contact-messages", contact_messages::store)
+        .middleware(Throttle::per_hour(10).bucket("contact"));
 
     route
         .prefix("/auth")
@@ -22,6 +27,8 @@ pub fn routes(route: &mut Router) {
         .group(|route| {
             route.post("/register", registrations::store);
             route.post("/login", sessions::store);
+            route.post("/password-resets", password_resets::store);
+            route.put("/password-resets", password_resets::update);
         });
 
     route
@@ -47,7 +54,11 @@ pub fn routes(route: &mut Router) {
             resource!(tenant::{show, update, destroy}).single();
             route.prefix("/tenant").group(|route| {
                 resource!(memberships::{index, update, destroy});
-                resource!(invitations::{index, store, destroy});
+                resource!(invitations::{index, destroy});
+                // Each one sends an e-mail to an address of their choice...
+                route
+                    .post("/invitations", invitations::store)
+                    .middleware(Throttle::per_hour(30).bucket("invitations"));
             });
 
             resource!(api_tokens::{index, store, destroy});

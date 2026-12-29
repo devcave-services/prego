@@ -1,0 +1,41 @@
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+    root /usr/share/nginx/html;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # O endereço público só se conhece aqui: entra no canonical, no sitemap e na partilha.
+    sub_filter_once off;
+    sub_filter_types text/xml text/plain;
+    sub_filter '__SITE_URL__' '${SITE_URL}';
+    # E o da aplicação, para onde vai o formulário de contacto.
+    sub_filter '__APP_URL__' '${APP_URL}';
+
+    # /planos leva a /planos/ sem expor a porta interna.
+    absolute_redirect off;
+
+    # Os botões do site levam à aplicação.
+    location = /entrar      { return 302 ${APP_URL}/login; }
+    location = /criar-conta { return 302 ${APP_URL}/cadastro; }
+
+    # O Vite põe um hash no nome destes ficheiros.
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location ~ ^/(textures|shots)/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=86400";
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+        add_header Cache-Control "no-cache";
+    }
+}

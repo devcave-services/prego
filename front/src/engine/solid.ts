@@ -1,7 +1,8 @@
 import type { FurniturePart, PartCut } from '@/types'
 import type { Axis, Box, Check, Vec3 } from './types'
 import { edgeAxis } from './doors'
-import { AXES, extent, partBox } from './geometry'
+import { AXES, center, extent, ownBox } from './geometry'
+import { isTilted, matrixOf, turn } from './rotation'
 
 /** The part lies where `normal · p ≤ offset`. */
 export interface Plane {
@@ -56,19 +57,27 @@ export function cutDepth(box: Box, cuts: PartCut[], cut: PartCut): number {
 }
 
 /**
- * The real shape of a part: its box minus what its angled cuts take off. Always
- * convex, so contacts, overlaps and screws can be worked out exactly.
+ * The real shape of a part where it stands: its box minus what its angled cuts
+ * take off, tilted. Always convex, so contacts, overlaps and screws can be
+ * worked out exactly.
  */
 export class PartSolid {
-  readonly box: Box
   readonly faces: Face[]
   readonly cut: boolean
+  /** Before it's tilted: the frame of the cuts. */
+  private readonly own: Box
 
   constructor(part: FurniturePart) {
     const cuts = part.cuts ?? []
-    this.box = partBox(part)
+    this.own = ownBox(part)
     this.cut = cuts.length > 0
-    this.faces = cuts.reduce((faces, cut) => clip(faces, this.planeOf(cuts, cut), true), boxFaces(this.box))
+    const faces = cuts.reduce((faces, cut) => clip(faces, this.planeOf(cuts, cut), true), boxFaces(this.own))
+    this.faces = isTilted(part) ? turnedFaces(faces, part, center(this.own)) : faces
+  }
+
+  /** The box around it in the furniture. */
+  get box(): Box {
+    return boundsOf(this.faces.flatMap(f => f.corners))
   }
 
   /** Volume over the volume of the box. */
@@ -76,7 +85,7 @@ export class PartSolid {
     if (!this.cut)
       return 1
 
-    const origin = this.box.min
+    const origin = this.own.min
     const volume = this.faces.reduce((sum, { corners }) => {
       for (let i = 1; i < corners.length - 1; i++) {
         const [a, b, c] = [corners[0]!, corners[i]!, corners[i + 1]!].map(p => along(p, origin, -1)) as [Vec3, Vec3, Vec3]
@@ -85,7 +94,7 @@ export class PartSolid {
       return sum
     }, 0)
 
-    return volume / Math.max(EPSILON, extent(this.box, 0) * extent(this.box, 1) * extent(this.box, 2))
+    return volume / Math.max(EPSILON, extent(this.own, 0) * extent(this.own, 1) * extent(this.own, 2))
   }
 
   /** The stretch of the line `from + t · direction` inside the part. */
@@ -131,7 +140,7 @@ export class PartSolid {
 
     for (const face of this.faces) {
       for (const facing of other.faces) {
-        if (dot(face.plane.normal, facing.plane.normal) > -0.9998 || Math.abs(face.plane.offset + facing.plane.offset) > tolerance)
+        if (dot(face.plane.normal, facing.plane.normal) > -0.9998)
           continue
 
         let corners = face.corners
@@ -139,8 +148,10 @@ export class PartSolid {
           if (side !== facing)
             corners = clipPolygon(corners, side.plane)
         }
+        // Measured on the corners: far from the origin, a hair of an angle would throw the planes' offsets off...
+        const apart = corners.some(p => Math.abs(dot(facing.plane.normal, p) - facing.plane.offset) > tolerance)
         const area = areaOf(corners)
-        if (corners.length >= 3 && (!best || area > best.area))
+        if (corners.length >= 3 && !apart && (!best || area > best.area))
           best = { normal: face.plane.normal, corners, area }
       }
     }
@@ -150,13 +161,13 @@ export class PartSolid {
 
   private planeOf(cuts: PartCut[], cut: PartCut): Plane {
     const { end, long } = sides(cut)
-    const depth = cutDepth(this.box, cuts, cut)
-    const across = extent(this.box, long.axis)
+    const depth = cutDepth(this.own, cuts, cut)
+    const across = extent(this.own, long.axis)
     const length = Math.hypot(across, depth) || 1
     const normal: Vec3 = [0, 0, 0]
     normal[end.axis] = (end.side * across) / length
     normal[long.axis] = (-long.side * depth) / length
-    const at = (axis: Axis, side: 1 | -1) => (side === 1 ? this.box.max : this.box.min)[axis]
+    const at = (axis: Axis, side: 1 | -1) => (side === 1 ? this.own.max : this.own.min)[axis]
 
     return { normal, offset: normal[end.axis] * at(end.axis, end.side) + normal[long.axis] * at(long.axis, long.side) }
   }
@@ -167,6 +178,16 @@ export function boundsOf(points: Vec3[]): Box {
     min: AXES.map(a => Math.min(...points.map(p => p[a]))) as Vec3,
     max: AXES.map(a => Math.max(...points.map(p => p[a]))) as Vec3,
   }
+}
+
+function turnedFaces(faces: Face[], part: FurniturePart, pivot: Vec3): Face[] {
+  const matrix = matrixOf(part.rotation)
+
+  return faces.map(({ plane, corners }) => {
+    const normal = turn(matrix, plane.normal)
+    const turned = corners.map(p => along(pivot, turn(matrix, along(p, pivot, -1)), 1))
+    return { plane: { normal, offset: dot(normal, turned[0]!) }, corners: turned }
+  })
 }
 
 function boxFaces(box: Box): Face[] {
@@ -248,7 +269,7 @@ function areaOf(corners: Vec3[]): number {
 /** Cuts that don't fit on their part any more, e.g. after it was shortened. */
 export function checkCuts(parts: FurniturePart[]): Check[] {
   return parts.flatMap((part) => {
-    const box = partBox(part)
+    const box = ownBox(part)
     const cuts = part.cuts ?? []
     if (cuts.every(cut => cutDepth(box, cuts, cut) >= wantedDepth(box, cut) - 0.5))
       return []

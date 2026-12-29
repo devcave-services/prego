@@ -36,3 +36,31 @@ pub struct PolyHaven {
     #[env("POLYHAVEN_USER_AGENT", default = "furniture-planner/1.0")]
     pub user_agent: String,
 }
+
+/// The web app, where the links in e-mails lead.
+#[derive(Debug, Clone, Section)]
+pub struct Front {
+    /// Blank when it's on the same address as the API, as in production.
+    #[env("FRONT_URL")]
+    pub url: Option<String>,
+}
+
+impl Front {
+    /// The full address of one of its pages.
+    pub fn link(page: &str, query: &[(&str, &str)]) -> laravel::Result<String> {
+        let config = laravel::config();
+        let front = config.section::<Self>().url.clone().filter(|url| !url.is_empty());
+        let base = front.unwrap_or_else(|| config.app.url.to_string());
+        let address = format!("{}{page}", base.trim_end_matches('/'));
+
+        Ok(url::Url::parse_with_params(&address, query)?.into())
+    }
+}
+
+/// Where the messages written on the presentation site go.
+#[derive(Debug, Clone, Section)]
+pub struct Contact {
+    /// Without it the form answers that it isn't configured.
+    #[env("CONTACT_ADDRESS")]
+    pub address: Option<String>,
+}

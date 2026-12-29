@@ -24,7 +24,7 @@ defineProps<{
       <header class="mb-6 flex items-end justify-between gap-4 border-b pb-3">
         <div>
           <p class="text-muted-foreground text-xs">
-            Prego · BOM e plano de corte
+            Martello · BOM e plano de corte
           </p>
           <h1 class="text-xl font-semibold">
             {{ name || 'Sem nome' }}

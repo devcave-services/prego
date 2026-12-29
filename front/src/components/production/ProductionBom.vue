@@ -257,7 +257,7 @@ const money = (value: number) => formatCurrency(value, props.currency)
         </TableBody>
       </Table>
       <p v-else class="text-muted-foreground text-xs">
-        Nenhuma ferragem prevista: encoste as peças para o Prego calcular as fixações.
+        Nenhuma ferragem prevista: encoste as peças para o Martello calcular as fixações.
       </p>
 
       <Table v-if="bom.purchases.length" class="text-xs">

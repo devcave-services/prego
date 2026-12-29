@@ -3,6 +3,7 @@ import type { Context } from './context'
 import type { Box, Check, FastenerMarker, Joint } from './types'
 import { jointKey } from '@/domain/furniture'
 import { centerOfMass, fmt, GRAVITY, MOVING_ROLES } from './context'
+import { isTilted } from './rotation'
 import { clusters, CONTACT_TOLERANCE_MM, extent, overlapOn, thickness, thicknessAxis, union } from './geometry'
 import { evenly } from './doors'
 import { joint, THIN_PANEL_MM } from './joints'
@@ -129,10 +130,12 @@ function wall(ctx: Context, result: Supports) {
 function reachingWall(ctx: Context) {
   const atWall = ctx.parts.filter(p => Math.abs(ctx.boxes.get(p.uid)!.min[2]) <= CONTACT_TOLERANCE_MM)
   const backDepth = Math.max(0, ...atWall
+    .filter(p => !isTilted(p))
     .map(p => ctx.boxes.get(p.uid)!)
     .filter(b => thicknessAxis(b) === 2 && thickness(b) <= THIN_PANEL_MM)
     .map(b => b.max[2]))
-  const holdable = (p: FurniturePart) => !MOVING_ROLES.includes(p.role) && p.role !== 'adjustable_shelf'
+  // A tilted part only touches the wall with a corner...
+  const holdable = (p: FurniturePart) => !isTilted(p) && !MOVING_ROLES.includes(p.role) && p.role !== 'adjustable_shelf'
   const panels = atWall.filter((p) => {
     const box = ctx.boxes.get(p.uid)!
     return holdable(p) && thicknessAxis(box) === 2 && thickness(box) >= MIN_WALL_PANEL_MM

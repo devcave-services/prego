@@ -1,12 +1,14 @@
 import type { Ref } from 'vue'
-import type { ManualFixing, Vec3 } from '@/engine'
+import type { Box, ManualFixing, Vec3 } from '@/engine'
 import type { FurniturePart, HingeEdge, Material, PartFastener, PartFastenerKind } from '@/types'
 import type { useThreeViewport } from '@/three/useThreeViewport'
 import * as THREE from 'three'
 import { computed, ref, shallowRef } from 'vue'
 import { faceAxes, faceName, fastenerPoint, onFace, sizeOf } from '@/domain/furniture'
 import { MaterialSpec } from '@/domain/material'
-import { partBox } from '@/engine'
+import { ownBox, partBox, PartSolid } from '@/engine'
+import { isTilted, toOwnFrame } from '@/engine/rotation'
+import { boundsOf } from '@/engine/solid'
 import { uid } from '@/lib/format'
 import { mm, toMm } from '@/three/units'
 
@@ -40,17 +42,28 @@ export interface FastenPreview {
   y: number
 }
 
+/** The box of a part next to this one, seen from its own frame; where one is tilted, just the area they share. */
+function beside(part: FurniturePart, other: FurniturePart): Box[] {
+  if (isTilted(part) || isTilted(other)) {
+    const shared = new PartSolid(part).touching(new PartSolid(other), NEAR_MM)
+    return shared ? [boundsOf(shared.corners.map(p => toOwnFrame(part, p)))] : []
+  }
+
+  const [box, near] = [partBox(part), partBox(other)]
+  return ([0, 1, 2] as const).every(a => near.min[a] <= box.max[a] + NEAR_MM && near.max[a] >= box.min[a] - NEAR_MM) ? [near] : []
+}
+
 /**
  * Pulls a spot on a face to where a joiner would drill: the middle of the part,
  * the middle of what it covers of another part, or (for welds) the seam. Away
  * from those it goes in steps of 5 mm.
  */
 export function snapSpot(spot: Spot, parts: FurniturePart[], kind: PartFastenerKind): Spot {
-  const box = partBox(spot.part)
+  const box = ownBox(spot.part)
   const size = sizeOf(spot.part)
-  const near = parts.filter(p => p.uid !== spot.part.uid).map(partBox).filter(b => [0, 1, 2].every(a => b.min[a]! <= box.max[a]! + NEAR_MM && b.max[a]! >= box.min[a]! - NEAR_MM))
+  const near = parts.filter(p => p.uid !== spot.part.uid).flatMap(p => beside(spot.part, p))
   const axes = faceAxes(spot.face)
-  const point = fastenerPoint(spot.part, spot)
+  const point = toOwnFrame(spot.part, fastenerPoint(spot.part, spot))
 
   const pull = (value: number, axis: 0 | 1 | 2) => {
     const targets = [size[axis] / 2]
@@ -116,14 +129,11 @@ export function useFastenTool(options: {
 
     const face = faceName(axis, normal[axis]!)
     const point = hit.point.toArray().map(metres => toMm(metres)) as Vec3
-    // A round tube is drilled through its middle...
-    if (round && axis !== lengthwise) {
-      const across = [0, 1, 2].find(a => a !== axis && a !== lengthwise)!
-      const box = partBox(part)
-      point[across] = (box.min[across]! + box.max[across]!) / 2
-    }
-
     const spot = { part, face, ...onFace(part, face, point) }
+    // A round tube is drilled through its middle...
+    if (round && axis !== lengthwise)
+      spot[faceAxes(face)[0] === lengthwise ? 'v_mm' : 'u_mm'] = size[faceAxes(face).find(a => a !== lengthwise)!] / 2
+
     return options.magnet.value ? snapSpot(spot, options.parts(), options.choice().kind) : { ...spot, u_mm: Math.round(spot.u_mm), v_mm: Math.round(spot.v_mm) }
   }
 

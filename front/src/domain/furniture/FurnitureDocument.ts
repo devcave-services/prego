@@ -1,9 +1,13 @@
-import type { PartAxis, QuarterRotation } from './geometry'
+import type { PartAxis } from './geometry'
+import type { Matrix } from '@/engine/rotation'
 import type { FaceShift } from '@/engine'
 import type { FasteningSettings, FurnitureInput, FurniturePart, JointOverride, Material, Mechanism, PartFastener, PartModule } from '@/types'
-import { boundingBox, duplicatePart, matchMaterial, splitToFitStock } from '@/lib/parts'
-import { faceCoordinate, quarterRotation, rotatedTogether, stretchableAxes, withFaceAt } from './geometry'
+import { boundingBox, duplicatePart, splitToFitStock } from '@/lib/parts'
+import { aboutAxis } from '@/engine/rotation'
+import { EndTrim } from './EndTrim'
+import { faceCoordinate, groupBox, rotatedTogether, stretchableAxes, withFaceAt } from './geometry'
 import { jointKey, toFurnitureInput } from './input'
+import { MaterialRefit } from './MaterialRefit'
 import { MiterJoin } from './MiterJoin'
 import { MaterialSpec } from '@/domain/material'
 import { uid as newUid } from '@/lib/format'
@@ -69,7 +73,7 @@ export class FurnitureDocument {
     if (!parts.length)
       return
 
-    const drop = Math.max(offset[1], -Math.min(...parts.map(p => p.y_mm)))
+    const drop = Math.max(offset[1], -groupBox(parts).min[1])
     for (const part of parts) {
       part.x_mm = round(part.x_mm + offset[0])
       part.y_mm = round(part.y_mm + drop)
@@ -139,13 +143,25 @@ export class FurnitureDocument {
   }
 
   /** Turns the parts as one block about their common centre (from the rotate gizmo). */
-  rotateParts(uids: Iterable<string>, matrix: QuarterRotation): void {
+  rotateParts(uids: Iterable<string>, matrix: Matrix): void {
     this.replaceParts(rotatedTogether(this.partsOf(uids), matrix))
   }
 
-  /** A quarter turn of the parts, as one block, about one axis. */
-  turnParts(uids: Iterable<string>, axis: PartAxis): void {
-    this.rotateParts(uids, quarterRotation(axis))
+  /** The parts turned `degrees` about one axis, as one block. */
+  turnParts(uids: Iterable<string>, axis: PartAxis, degrees = 90): void {
+    this.rotateParts(uids, aboutAxis(axis, degrees))
+  }
+
+  /** The ends of the part taken to what they point at and cut flush with it; null for a part that doesn't exist. */
+  trimEnds(uid: string): EndTrim | null {
+    const part = this.part(uid)
+    if (!part)
+      return null
+
+    const trim = EndTrim.of(part, this.data.parts, this.data.mounting)
+    this.replacePart(trim.part)
+
+    return trim
   }
 
   /** Stretches or shrinks the part by moving one face to `coordinate`; the opposite face stays. */
@@ -223,8 +239,7 @@ export class FurnitureDocument {
       input.decorations = []
     }
 
-    const least = (key: 'x_mm' | 'y_mm' | 'z_mm') => (input.parts.length ? Math.min(...input.parts.map(p => p[key])) : 0)
-    const [x, y, z] = [least('x_mm'), least('y_mm'), least('z_mm')]
+    const [x, y, z] = groupBox(input.parts).min
     const placed = <T extends { x_mm: number, y_mm: number, z_mm: number }>(item: T): T => ({ ...item, x_mm: round(item.x_mm - x), y_mm: round(item.y_mm - y), z_mm: round(item.z_mm - z) })
     input.parts = input.parts.map(part => ({ ...placed(part), module: null }))
     input.decorations = input.decorations.map(placed)
@@ -295,11 +310,16 @@ export class FurnitureDocument {
     return pieces
   }
 
-  /** Gives the part its material's thickness (sheets) or section (tubes, profiles). */
-  fitToMaterial(uid: string, material: Material): void {
-    const part = this.part(uid)
-    if (part)
-      this.replacePart(matchMaterial(part, material))
+  /**
+   * Makes the parts of this material, with its thickness (sheets) or section
+   * (tubes, profiles), and everything around them follow. The same material
+   * again fits parts whose size is off.
+   */
+  setMaterial(uids: Iterable<string>, material: Material, materials: Map<number, Material>): MaterialRefit {
+    const refit = new MaterialRefit(this.data, uids, material, materials)
+    this.data.parts = refit.parts
+
+    return refit
   }
 
   setFastening(patch: Partial<FasteningSettings>): void {

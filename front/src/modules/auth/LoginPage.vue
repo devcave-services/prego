@@ -7,15 +7,15 @@ import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/stores/auth'
 import AuthCard from '@/components/AuthCard.vue'
 import AuthField from './components/AuthField.vue'
-import { redirectTarget, useAuthForm } from './useAuthForm'
+import { emailFrom, redirectTarget, useAuthForm } from './useAuthForm'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const form = reactive({ email: '', password: '' })
+const form = reactive({ email: emailFrom(route), password: '' })
 const { errors, message, submitting, submit } = useAuthForm<'email' | 'password'>()
-const demoAccount = import.meta.env.DEV ? { email: 'demo@prego.test', password: 'password' } : null
+const demoAccount = import.meta.env.DEV ? { email: 'demo@martello.test', password: 'password' } : null
 
 async function login() {
   if (await submit(() => auth.login(form)))
@@ -35,7 +35,13 @@ function useDemoAccount() {
       </Alert>
 
       <AuthField v-model="form.email" label="E-mail" type="email" autocomplete="email" :error="errors.email" />
-      <AuthField v-model="form.password" label="Senha" type="password" autocomplete="current-password" :error="errors.password" />
+      <AuthField v-model="form.password" label="Senha" type="password" autocomplete="current-password" :error="errors.password">
+        <template #hint>
+          <RouterLink :to="{ name: 'forgot-password', query: form.email ? { email: form.email } : {} }" class="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline" data-testid="forgot-password">
+            Esqueci minha senha
+          </RouterLink>
+        </template>
+      </AuthField>
 
       <Button type="submit" class="w-full" :disabled="submitting">
         <LoaderCircle v-if="submitting" class="animate-spin" />

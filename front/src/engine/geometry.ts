@@ -1,5 +1,6 @@
 import type { FurniturePart } from '@/types'
 import type { Axis, Box, Vec3 } from './types'
+import { isTilted } from './rotation'
 import { RULES } from './rules'
 import { boundsOf, PartSolid } from './solid'
 
@@ -11,7 +12,13 @@ const MIN_OVERLAP_MM = 2
 export const AXES: readonly Axis[] = [0, 1, 2]
 export const AXIS_NAMES = ['X', 'Y', 'Z'] as const
 
+/** The box around the part where it stands in the furniture. */
 export function partBox(part: FurniturePart): Box {
+  return isTilted(part) ? new PartSolid(part).box : ownBox(part)
+}
+
+/** The part's own box, before it's tilted: what its sizes, cuts and edges refer to. */
+export function ownBox(part: FurniturePart): Box {
   return {
     min: [part.x_mm, part.y_mm, part.z_mm],
     max: [part.x_mm + part.width_mm, part.y_mm + part.height_mm, part.z_mm + part.depth_mm],
@@ -33,6 +40,11 @@ export function volume(box: Box): number {
 /** Axis of the smallest dimension: the panel's thickness. */
 export function thicknessAxis(box: Box): Axis {
   return AXES.reduce((best, axis) => (extent(box, axis) < extent(box, best) ? axis : best), 0 as Axis)
+}
+
+/** The axis a panel's face looks along; null for a tilted one, which faces none of them. */
+export function facingAxis(part: FurniturePart): Axis | null {
+  return isTilted(part) ? null : thicknessAxis(ownBox(part))
 }
 
 export function thickness(box: Box): number {
@@ -74,7 +86,10 @@ export interface Contact {
   side: 1 | -1
   /** Shared rectangle; `min[axis] === max[axis]` is the contact plane. */
   patch: Box
-  /** Both parts are cut at an angle here: the slanted face they share, with the normal pointing into `b`. */
+  /**
+   * The exact face they share, with the normal pointing into `b`, where it doesn't line up with the axes: both are cut
+   * at an angle there, or one of them is tilted.
+   */
   miter?: { normal: Vec3, corners: Vec3[] }
 }
 
@@ -89,7 +104,7 @@ export function findContacts(parts: FurniturePart[]): { contacts: Contact[], col
   const boxes = parts.map(partBox)
   const contacts: Contact[] = []
   const collisions: Collision[] = []
-  const solids = parts.map(p => (p.cuts?.length ? new PartSolid(p) : null))
+  const solids = parts.map(p => (p.cuts?.length || isTilted(p) ? new PartSolid(p) : null))
 
   for (let i = 0; i < parts.length; i++) {
     for (let j = i + 1; j < parts.length; j++) {
@@ -97,7 +112,7 @@ export function findContacts(parts: FurniturePart[]): { contacts: Contact[], col
       const B = boxes[j]!
       const overlap = AXES.map(axis => overlapOn(A, B, axis)) as Vec3
 
-      // Angled cuts take corners off the boxes: those pairs are worked out on the real shapes...
+      // Tilted parts and angled cuts don't fill their boxes: those pairs are worked out on the real shapes...
       if (solids[i] || solids[j]) {
         if (overlap.some(o => o < -CONTACT_TOLERANCE_MM))
           continue
@@ -155,7 +170,7 @@ function solidContact(a: FurniturePart, b: FurniturePart, A: PartSolid, B: PartS
   if (planeAxes(axis).some(a => extent(patch, a) < MIN_OVERLAP_MM))
     return null
 
-  const slanted = Math.abs(normal[axis]) < 0.9998
+  const slanted = Math.abs(normal[axis]) < 0.9998 || isTilted(a) || isTilted(b)
   const plane = (patch.min[axis] + patch.max[axis]) / 2
   patch.min[axis] = plane
   patch.max[axis] = plane

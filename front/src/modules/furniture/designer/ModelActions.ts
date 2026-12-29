@@ -1,9 +1,11 @@
+import type { Box } from '@/engine'
 import type { Ref } from 'vue'
 import type { DesignAnalysis } from './DesignAnalysis'
 import type { DesignerView } from './DesignerView'
 import type { DesignSelection } from './DesignSelection'
 import type { SceneObjects } from '@/domain/scene'
 import type { SceneModel } from '@/types'
+import { partBox } from '@/engine'
 
 const CLOSE_MM = 50
 const BESIDE_MM = 150
@@ -25,11 +27,12 @@ export class ModelActions {
   /** On top of the selected part, or of the furniture; beside whatever already stands there. */
   insert(model: SceneModel): void {
     const part = this.selection.part.value
-    const { width_mm, height_mm, depth_mm } = part ?? this.analysis.bounds.value
+    const { width_mm, height_mm, depth_mm } = this.analysis.bounds.value
+    const { min, max } = part ? partBox(part) : { min: [0, 0, 0], max: [width_mm, height_mm, depth_mm] } satisfies Box
     const at = {
-      x_mm: Math.round((part?.x_mm ?? 0) + width_mm / 2),
-      y_mm: Math.round((part?.y_mm ?? 0) + height_mm),
-      z_mm: Math.round((part?.z_mm ?? 0) + depth_mm / 2),
+      x_mm: Math.round((min[0] + max[0]) / 2),
+      y_mm: Math.round(max[1]),
+      z_mm: Math.round((min[2] + max[2]) / 2),
     }
     while (this.objects.value.items.some(o => Math.hypot(o.x_mm - at.x_mm, o.y_mm - at.y_mm, o.z_mm - at.z_mm) < CLOSE_MM))
       at.x_mm += BESIDE_MM

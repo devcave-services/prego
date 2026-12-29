@@ -7,8 +7,8 @@ use serde::Serialize;
 use crate::models::{
     Accessory, Furniture, FurnitureCategory, HardwareKind, HingeEdge, House, Light, LightKind, LoadProfile, Material,
     MaterialFamily, MaterialKind, MaterialTexture, MaterialUnit, Mechanism, MechanismKind, Mounting, Opening,
-    OpeningHinge, OpeningKind, OpeningSwing, Part, PartRole, PartTemplate, PieceCategory, Placement, Room, RoomPurpose,
-    SectionShape, TemplatePlacement, Tenant, TexturePreset, Wall, new_key,
+    OpeningHinge, OpeningKind, OpeningSwing, Part, PartRole, PartRotation, PartTemplate, PieceCategory, Placement,
+    Room, RoomPurpose, SectionShape, TemplatePlacement, Tenant, TexturePreset, Wall, new_key,
 };
 
 /// Thickness of the usual white PVC edge tape.
@@ -675,6 +675,7 @@ fn part(uid: &str, name: &str, material: &Material, size: [f64; 3], at: [f64; 3]
         x_mm: at[0],
         y_mm: at[1],
         z_mm: at[2],
+        rotation: PartRotation::default(),
         banded_edges: Vec::new(),
         cuts: Vec::new(),
         fasteners: Vec::new(),

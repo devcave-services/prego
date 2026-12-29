@@ -12,7 +12,7 @@ use super::draft::{DraftError, InfoPatch, MechanismSpec, ModuleSpec, PartPatch, 
 use super::inspection::{self, Severity};
 use crate::models::{
     FurnitureCategory, HingeEdge, LoadProfile, Material, MaterialKind, MechanismKind, ModuleSection, Mounting, PartCut,
-    PartRole,
+    PartRole, PartRotation,
 };
 use crate::services::carpentry::ModuleSummary;
 
@@ -142,6 +142,7 @@ impl DesignTools {
                     "material": bench.material(part.material_id).map(|material| material.name.as_str()),
                     "size_mm": [part.width_mm, part.height_mm, part.depth_mm],
                     "position_mm": [part.x_mm, part.y_mm, part.z_mm],
+                    "rotation": part.rotation,
                     "banded_edges": part.banded_edges,
                     "cuts": part.cuts,
                     "manual_fasteners": part.fasteners.len(),
@@ -333,6 +334,9 @@ pub struct NewPart {
     pub y_mm: f64,
     /// Canto mínimo em Z (0 = encostado na parede/fundo).
     pub z_mm: f64,
+    /// Giro da peça em torno do próprio centro, para ângulos que não são de 90° (ex.: mão-francesa a 45°).
+    /// Vazio = alinhada aos eixos.
+    pub rotation: Option<RotationInput>,
     /// Bordas com fita, vistas de frente (left, right, top, bottom, back, front). As medidas são as finais, já com a fita.
     pub banded_edges: Option<Vec<EdgeInput>>,
     /// Pontas cortadas em ângulo (ex.: quadro em meia-esquadria). Vazio = cortes retos.
@@ -347,6 +351,7 @@ impl From<NewPart> for PartSpec {
             material_id: part.material_id,
             size: [part.width_mm, part.height_mm, part.depth_mm],
             position: [part.x_mm, part.y_mm, part.z_mm],
+            rotation: part.rotation.map(Into::into).unwrap_or_default(),
             banded_edges: part.banded_edges.map(into_edges).unwrap_or_default(),
             cuts: part.cuts.map(into_cuts).unwrap_or_default(),
         }
@@ -367,6 +372,8 @@ pub struct PartChange {
     pub x_mm: Option<f64>,
     pub y_mm: Option<f64>,
     pub z_mm: Option<f64>,
+    /// Troca o giro inteiro; os ângulos que faltarem viram 0.
+    pub rotation: Option<RotationInput>,
     /// Troca as bordas com fita; lista vazia tira a fita.
     pub banded_edges: Option<Vec<EdgeInput>>,
     /// Troca os cortes em ângulo; lista vazia volta aos cortes retos.
@@ -381,6 +388,7 @@ impl PartChange {
             material_id: self.material_id,
             size: [self.width_mm, self.height_mm, self.depth_mm],
             position: [self.x_mm, self.y_mm, self.z_mm],
+            rotation: self.rotation.map(Into::into),
             banded_edges: self.banded_edges.map(into_edges),
             cuts: self.cuts.map(into_cuts),
         };
@@ -509,6 +517,26 @@ impl From<EdgeInput> for HingeEdge {
             EdgeInput::Bottom => Self::Bottom,
             EdgeInput::Back => Self::Back,
             EdgeInput::Front => Self::Front,
+        }
+    }
+}
+
+/// Graus em torno dos eixos do móvel, no sentido anti-horário para quem olha da ponta do eixo: primeiro X, depois Y,
+/// depois Z.
+#[derive(Clone, Copy, Debug, Default, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct RotationInput {
+    pub x_deg: f64,
+    pub y_deg: f64,
+    pub z_deg: f64,
+}
+
+impl From<RotationInput> for PartRotation {
+    fn from(rotation: RotationInput) -> Self {
+        Self {
+            x_deg: rotation.x_deg,
+            y_deg: rotation.y_deg,
+            z_deg: rotation.z_deg,
         }
     }
 }

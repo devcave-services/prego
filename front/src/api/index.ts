@@ -21,6 +21,7 @@ import type {
   PartTemplate,
   PartTemplateEntry,
   PartTemplateInput,
+  PasswordResetInput,
   Person,
   RegisterInput,
   RoomType,
@@ -61,7 +62,7 @@ const http = new ApiClient(
   { token: new LocalStorageValue('designeron:token'), tenant: new TabValue('designeron:tenant') },
 )
 
-/** Every endpoint of the Prego API, grouped by resource. */
+/** Every endpoint of the Martello API, grouped by resource. */
 export const api = {
   http,
   auth: {
@@ -69,6 +70,13 @@ export const api = {
     register: (input: RegisterInput) => http.post<AuthSession>('/auth/register', input),
     me: () => http.get<Account>('/auth/me'),
     logout: () => http.post<void>('/auth/logout'),
+    /** E-mails a link to choose another password; the answer never tells whether the address has an account. */
+    forgotPassword: (email: string) => http.post<void>('/auth/password-resets', { email }),
+    resetPassword: (input: PasswordResetInput) => http.put<void>('/auth/password-resets', input),
+  },
+  mail: {
+    /** Whether e-mails really go out, or only reach the API's log. */
+    status: () => http.get<{ configured: boolean }>('/mail'),
   },
   tenants: {
     create: (name: string) => http.post<TenantOption>('/tenants', { name }),

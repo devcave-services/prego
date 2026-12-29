@@ -445,6 +445,37 @@ async fn the_check_knows_that_a_mitred_corner_does_not_overlap(app: Application)
 }
 
 #[laravel::test]
+async fn the_check_goes_by_where_a_turned_part_really_is(app: Application) -> laravel::Result<()> {
+    let member = support::member().await?;
+    let mdf = support::mdf_sheet(&member).await?;
+    // A brace at 45° from the side up to the top, whose boxes overlap however well it fits...
+    let braced = |cuts: serde_json::Value, x: f64| {
+        json!([
+            { "uid": "side", "name": "Lateral", "material_id": mdf.id, "width_mm": 15, "height_mm": 700, "depth_mm": 400, "x_mm": 0, "y_mm": 0, "z_mm": 0 },
+            { "uid": "top", "name": "Tampo", "material_id": mdf.id, "width_mm": 600, "height_mm": 15, "depth_mm": 400, "x_mm": 0, "y_mm": 700, "z_mm": 0 },
+            { "uid": "brace", "name": "Mão-francesa", "material_id": mdf.id, "width_mm": 454.3, "height_mm": 30, "depth_mm": 15, "x_mm": x, "y_mm": 535, "z_mm": 100, "rotation": { "z_deg": 45 }, "cuts": cuts },
+        ])
+    };
+    let ends = json!([
+        { "end": "left", "long_side": "bottom", "angle_deg": 45 },
+        { "end": "right", "long_side": "bottom", "angle_deg": 45 },
+    ]);
+
+    let square = check_of(&app, &member, braced(json!([]), -62.1), json!([])).await?;
+    let flush = check_of(&app, &member, braced(ends.clone(), -62.1), json!([])).await?;
+    let away = check_of(&app, &member, braced(ends, 400.0), json!([])).await?;
+
+    assert!(square.contains("ocupam o mesmo espaço"), "{square}");
+    assert!(
+        !flush.contains("ocupam o mesmo espaço") && !flush.contains("soltas"),
+        "{flush}"
+    );
+    assert!(away.contains("Peças soltas"), "{away}");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_assistant_builds_ready_made_modules(app: Application) -> laravel::Result<()> {
     let member = support::member().await?;
     let mdf = support::mdf_sheet(&member).await?;

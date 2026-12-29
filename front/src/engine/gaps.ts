@@ -3,6 +3,7 @@ import type { Context } from './context'
 import type { Axis, Box, Check, CheckFix, FaceShift } from './types'
 import { DRAWER_ROLES, fmt, isMoving } from './context'
 import { CONTACT_TOLERANCE_MM, overlapOn, union } from './geometry'
+import { isTilted } from './rotation'
 import { RULES } from './rules'
 
 /** An upright panel that opens: a door, or the front of a drawer, with the parts that move along with it. */
@@ -46,6 +47,10 @@ export function checkGaps(ctx: Context, fronts: Front[]): Check[] {
 }
 
 function besideCheck(ctx: Context, front: Front, other: FurniturePart, otherOpens: boolean): Check | null {
+  // The gap to something at an angle isn't the one between their boxes...
+  if (isTilted(front.part) || isTilted(other))
+    return null
+
   const a = ctx.boxes.get(front.part.uid)!
   const b = ctx.boxes.get(other.uid)!
   if (overlapOn(a, b, 2) <= CONTACT_TOLERANCE_MM)

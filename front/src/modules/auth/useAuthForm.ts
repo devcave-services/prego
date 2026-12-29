@@ -46,3 +46,8 @@ export function redirectTarget(route: RouteLocationNormalizedLoaded): string {
 
   return typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/'
 }
+
+/** The address a link in an e-mail came with, already typed for the person. */
+export function emailFrom(route: RouteLocationNormalizedLoaded): string {
+  return typeof route.query.email === 'string' ? route.query.email : ''
+}

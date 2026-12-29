@@ -1,5 +1,9 @@
+import type { Face } from '@/engine/solid'
 import type { FurniturePart, HingeEdge, Material, Mechanism } from '@/types'
 import { DRAWER_ROLES } from '@/engine/context'
+import { partBox } from '@/engine/geometry'
+import { isTilted } from '@/engine/rotation'
+import { dot, PartSolid } from '@/engine/solid'
 
 /**
  * Line drawings of pieces and modules, for the icons of the palette: the front
@@ -16,6 +20,8 @@ export interface ShapeBox {
   tone: ShapeTone
   /** Side of the front where the handle goes. */
   handle?: 'left' | 'right' | 'top' | 'bottom' | 'middle'
+  /** What a tilted part really looks like inside its box. */
+  faces?: Face[]
 }
 
 export interface ShapeFace {
@@ -50,6 +56,9 @@ export function drawShape(all: ShapeBox[]): Shape {
     `M${points.map(p => project(...p)).map(([x, y]) => `${round((x - left) * scale)} ${round((y - top) * scale)}`).join('L')}${close ? 'Z' : ''}`
 
   const faces = backToFront(boxes).flatMap((box): ShapeFace[] => {
+    if (box.faces)
+      return tiltedFaces(box.faces).map(({ corners, side }) => ({ side, tone: box.tone, d: path(corners) }))
+
     const { at: [x, y, z], size: [w, h, d], tone, handle } = box
     const [x1, y1, z1] = [x + w, y + h, z + d]
     const drawn: ShapeFace[] = [
@@ -67,6 +76,14 @@ export function drawShape(all: ShapeBox[]): Shape {
     viewBox: `${round((width * scale - DRAWING_UNITS) / 2 - 3)} ${round((height * scale - DRAWING_UNITS) / 2 - 3)} ${DRAWING_UNITS + 6} ${DRAWING_UNITS + 6}`,
     faces,
   }
+}
+
+/** The faces of a tilted part that look at the viewer. */
+function tiltedFaces(faces: Face[]): Array<Pick<Face, 'corners'> & { side: ShapeFace['side'] }> {
+  return faces.filter(f => dot(f.plane.normal, [DEPTH_X, DEPTH_Y, 1]) > 1e-3).map(({ plane: { normal: [x, y, z] }, corners }) => ({
+    corners,
+    side: z >= Math.max(x, y) ? 'front' : y >= x ? 'top' : 'right',
+  }))
 }
 
 function handleLine({ at: [x, y, z], size: [w, h, d] }: ShapeBox, side: NonNullable<ShapeBox['handle']>): Array<[number, number, number]> {
@@ -150,7 +167,10 @@ export interface Drawable {
 }
 
 export function boxOf(part: FurniturePart, tone: ShapeTone, handle?: ShapeBox['handle']): ShapeBox {
-  return { at: [part.x_mm, part.y_mm, part.z_mm], size: [part.width_mm, part.height_mm, part.depth_mm], tone, handle }
+  const { min, max } = partBox(part)
+  const tilted = isTilted(part) ? { faces: new PartSolid(part).faces } : {}
+
+  return { at: min, size: max.map((value, a) => value - min[a]!) as ShapeBox['size'], tone, handle, ...tilted }
 }
 
 /** A module as it looks closed, drawn from its parts; null without any. */

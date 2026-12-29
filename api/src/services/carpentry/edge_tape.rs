@@ -10,7 +10,7 @@ pub fn usual_edges(part: &Part) -> Vec<HingeEdge> {
         PartRole::Structure | PartRole::Shelf | PartRole::AdjustableShelf => &[HingeEdge::Front],
     };
     // A panel has no edge on the sides it faces...
-    let faces = Bounds::of(part).thin_axis();
+    let faces = Bounds::unturned(part).thin_axis();
 
     wanted.iter().copied().filter(|edge| edge.facing().0 != faces).collect()
 }

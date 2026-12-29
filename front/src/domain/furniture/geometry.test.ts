@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { MaterialSpec } from '@/domain/material'
 import { makePart } from '@/lib/parts'
 import { materialsSeed, MDF_WHITE_15, TUBE_30 } from '@/test/fixtures/materials'
-import { featureAxis, oriented, quarterTurn, rotated, stretchableAxes, withFaceAt } from './geometry'
+import { aboutAxis } from '@/engine/rotation'
+import { featureAxis, oriented, rotated, stretchableAxes, withFaceAt } from './geometry'
 
 const leg = (): FurniturePart => makePart({ name: 'Perna', material_id: TUBE_30, width_mm: 30, height_mm: 720, depth_mm: 30, x_mm: 0, y_mm: 0, z_mm: 0 })
 const box = (p: FurniturePart) => [p.x_mm, p.y_mm, p.z_mm, p.width_mm, p.height_mm, p.depth_mm]
@@ -12,7 +13,7 @@ const spec = (id: number) => MaterialSpec.of(materialsSeed.find(m => m.id === id
 describe('part geometry', () => {
   it('lays a standing tube down along X about its centre', () => {
     expect(box(oriented(leg(), 0, 'longest'))).toEqual([-345, 345, 0, 720, 30, 30])
-    expect(box(quarterTurn(leg(), 2))).toEqual([-345, 345, 0, 720, 30, 30])
+    expect(box(rotated(leg(), aboutAxis(2, 90)))).toEqual([-345, 345, 0, 720, 30, 30])
   })
 
   it('stands a lying tube up without sinking into the floor', () => {
@@ -24,11 +25,11 @@ describe('part geometry', () => {
     expect(up.x_mm).toBe(485)
   })
 
-  it('turns a sheet by a gizmo rotation (rounded to quarter turns)', () => {
+  it('turns a sheet by a quarter turn of the gizmo, swapping its sizes', () => {
     const side = makePart({ name: 'Lateral', material_id: MDF_WHITE_15, width_mm: 15, height_mm: 700, depth_mm: 400, x_mm: 0, y_mm: 0, z_mm: 0 })
-    // 90° about Y, slightly off as the gizmo reports it...
-    const c = Math.cos(Math.PI / 2 + 0.01)
-    const s = Math.sin(Math.PI / 2 + 0.01)
+    // 90° about Y, a hair off as the gizmo reports it...
+    const c = Math.cos(Math.PI / 2 + 0.00001)
+    const s = Math.sin(Math.PI / 2 + 0.00001)
     const turned = rotated(side, [c, 0, s, 0, 1, 0, -s, 0, c])
 
     expect([turned.width_mm, turned.height_mm, turned.depth_mm]).toEqual([400, 700, 15])

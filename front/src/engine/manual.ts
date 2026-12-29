@@ -6,9 +6,10 @@ import type { MaterialSpec } from '@/domain/material'
 import type { FurniturePart, Material, PartFastener } from '@/types'
 import { faceAxes, fastenerDirection, fastenerPoint, jointKey } from '@/domain/furniture'
 import { createContext, fmt, isMoving } from './context'
-import { extent, thickness, thicknessAxis } from './geometry'
+import { extent, ownBox, thickness, thicknessAxis } from './geometry'
 import { boltLine, dowelLine, nailLine, nutLine, rivetLine, screwLine, selfDrillingLine, weldLine } from './joints/hardwareLines'
 import { joint } from './joints/JointSite'
+import { ownDirection, toOwnFrame } from './rotation'
 import { along, dot, PartSolid } from './solid'
 
 /** Parts this far apart still count as one stack for a fastener (mm). */
@@ -69,7 +70,7 @@ export class FixingDesigner {
 
   design(host: FurniturePart, fastener: PartFastener): ManualFixing {
     const start = fastenerPoint(host, fastener)
-    const direction = fastenerDirection(fastener.face)
+    const direction = fastenerDirection(host, fastener.face)
     const fixing = fastener.kind === 'weld'
       ? this.weld(host, fastener, start)
       : this.driven(host, fastener, start, direction)
@@ -195,8 +196,7 @@ export class FixingDesigner {
     // The bead follows the seam: whichever way stays beside the other part...
     const axis = faceAxes(fastener.face)
       .map((a) => {
-        const step: Vec3 = [0, 0, 0]
-        step[a] = length / 2
+        const step = along([0, 0, 0], ownDirection(host, a), length / 2)
         const beside = [1, -1].filter(s => joined.some(p => near(p.uid, along(start, step, s)))).length
         return { step, beside }
       })
@@ -264,7 +264,7 @@ export class FixingDesigner {
       case 'nail':
         return picker.nail(through + 12)
       case 'dowel': {
-        const thinnest = Math.min(...layers.slice(0, 2).map(l => thickness(this.ctx.boxes.get(l.part.uid)!)), Infinity)
+        const thinnest = Math.min(...layers.slice(0, 2).map(l => thickness(ownBox(l.part))), Infinity)
         const room = Math.min(through, second ? depth : through) - 2
         return { diameter: thinnest >= 15 ? 8 : 6, length: room >= 15 ? 30 : Math.max(10, Math.floor((room * 2) / 5) * 5) }
       }
@@ -281,7 +281,7 @@ export class FixingDesigner {
       return short.length >= through + 12 ? short : picker.longScrew(through + 20, through + depth - 2)
     }
 
-    const receiver = second && this.ctx.boxes.get(second.part.uid)!
+    const receiver = second && ownBox(second.part)
     const axis = receiver ? thicknessAxis(receiver) : 0
     const alongThickness = second && Math.abs(depth - extent(receiver!, axis)) < 0.5
     const { diameter, length } = picker.screw(through, second ? depth : 30, receiver && !alongThickness ? extent(receiver, axis) : Infinity)
@@ -295,8 +295,11 @@ export class FixingDesigner {
   }
 
   private edgeRoom(part: FurniturePart, start: Vec3, direction: Vec3): number {
-    const box = this.ctx.boxes.get(part.uid)!
-    return Math.min(...([0, 1, 2] as const).filter(a => direction[a] === 0).map(a => Math.min(start[a] - box.min[a], box.max[a] - start[a])))
+    const box = ownBox(part)
+    const at = toOwnFrame(part, start)
+    const across = ([0, 1, 2] as const).filter(a => Math.abs(dot(direction, ownDirection(part, a))) < 1e-6)
+
+    return Math.min(...across.map(a => Math.min(at[a] - box.min[a], box.max[a] - at[a])))
   }
 
   private line(kind: PartFastener['kind'], { diameter, length }: SizeChoice, intoMetal: boolean): FastenerLine {

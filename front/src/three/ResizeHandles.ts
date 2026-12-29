@@ -48,9 +48,12 @@ export class ResizeHandles {
     this.group.renderOrder = 30
   }
 
-  /** Puts grips on both faces of each axis in `axes` (rebuilt only when the box or the axes change). */
-  show(box: Box, axes: PartAxis[]): void {
-    const key = `${box.min.join()}|${box.max.join()}|${axes.join()}`
+  /**
+   * Puts grips on both faces of each axis in `axes` (rebuilt only when something changes); `tilt` turns the box about
+   * its middle.
+   */
+  show(box: Box, axes: PartAxis[], tilt = new THREE.Quaternion()): void {
+    const key = `${box.min.join()}|${box.max.join()}|${axes.join()}|${tilt.toArray().join()}`
     this.group.visible = true
     if (key === this.key)
       return
@@ -64,7 +67,7 @@ export class ResizeHandles {
 
     for (const axis of axes) {
       for (const side of [1, -1] as const) {
-        const normal = new THREE.Vector3().setComponent(axis, side)
+        const normal = new THREE.Vector3().setComponent(axis, side).applyQuaternion(tilt)
         const face = centre.clone().addScaledVector(normal, size[axis]! / 2)
         const grip = new THREE.Group()
         grip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal)
@@ -125,6 +128,11 @@ export class ResizeHandles {
   /** The face centre of a grip, in metres (where a drag along its axis starts). */
   faceOf(handle: FaceHandle): THREE.Vector3 | null {
     return (this.gripOf(handle)?.userData.face as THREE.Vector3 | undefined)?.clone() ?? null
+  }
+
+  /** The way a grip pulls its face outwards. */
+  directionOf(handle: FaceHandle): THREE.Vector3 | null {
+    return (this.gripOf(handle)?.userData.normal as THREE.Vector3 | undefined)?.clone() ?? null
   }
 
   dispose(): void {

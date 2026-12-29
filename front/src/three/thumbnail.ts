@@ -39,7 +39,7 @@ export function furnitureThumbnail(furniture: Furniture, materials: Map<number, 
 
 /** A picture of a module; the same parts always share one, whichever module they're of. */
 export function moduleThumbnail(module: Omit<FurnitureInput, 'category'>, materials: Map<number, Material>): string {
-  const version = JSON.stringify(module.parts.map(p => [p.x_mm, p.y_mm, p.z_mm, p.width_mm, p.height_mm, p.depth_mm]))
+  const version = JSON.stringify(module.parts.map(p => [p.x_mm, p.y_mm, p.z_mm, p.width_mm, p.height_mm, p.depth_mm, p.rotation, p.cuts]))
 
   // Below zero, it never takes the picture of a furniture...
   return furnitureThumbnail({ ...module, category: 'other', id: -2, tenant_id: 0, created_at: '', updated_at: version }, materials)

@@ -1,7 +1,8 @@
 import type { FurnitureSpace } from './FurnitureSpace'
 import type { Box, Vec3 } from '@/engine/types'
 import type { PartTemplate, TemplatePlacement } from '@/types'
-import { CONTACT_TOLERANCE_MM, extent, partBox, thicknessAxis } from '@/engine/geometry'
+import { CONTACT_TOLERANCE_MM, extent, facingAxis, partBox, thicknessAxis } from '@/engine/geometry'
+import { isTilted } from '@/engine/rotation'
 import { FIRST_SIZE_MM } from './FurnitureSpace'
 
 /** The piece can't go in the furniture as it is; the message tells the user what to do. */
@@ -107,7 +108,7 @@ class FrontAnchor implements Anchor {
       return [{ size: [width, height, depth], at: () => [min[0], min[1], max[2]] }]
 
     const half = width / 2
-    const leftIsTaken = space.parts.some(p => p.role === 'door' && thicknessAxis(partBox(p)) === 2 && p.x_mm < min[0] + half - 1)
+    const leftIsTaken = space.parts.some(p => p.role === 'door' && facingAxis(p) === 2 && p.x_mm < min[0] + half - 1)
 
     return [{
       size: [half, height, depth],
@@ -217,7 +218,7 @@ class FacingAnchor implements Anchor {
 class FrameAnchor implements Anchor {
   spots(space: FurnitureSpace): Spot[] {
     const { min } = space.outline
-    const boxes = space.parts.map(partBox)
+    const boxes = space.parts.filter(p => !isTilted(p)).map(partBox)
     const panels = boxes.filter(box => isThin(box) && thicknessAxis(box) === 1)
     const legs = boxes.some(box => !isThin(box) && extent(box, 1) > Math.max(extent(box, 0), extent(box, 2)) && box.min[0] <= min[0] + CONTACT_TOLERANCE_MM)
     const height = panels.length ? Math.max(...panels.map(box => box.min[1])) - min[1] : space.size[1]

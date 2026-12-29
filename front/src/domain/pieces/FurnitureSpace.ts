@@ -1,7 +1,7 @@
 import type { Box, Vec3 } from '@/engine/types'
 import type { FurniturePart } from '@/types'
 import { DRAWER_ROLES } from '@/engine/context'
-import { clusters, CONTACT_TOLERANCE_MM, extent, overlapOn, partBox, thicknessAxis, union } from '@/engine/geometry'
+import { clusters, CONTACT_TOLERANCE_MM, extent, facingAxis, overlapOn, partBox, union } from '@/engine/geometry'
 
 /** Size of a furniture (X, Y, Z) while its first pieces don't tell it. */
 export const FIRST_SIZE_MM: Vec3 = [600, 720, 300]
@@ -61,17 +61,17 @@ export class FurnitureSpace {
     const bottom = this.outline.min[1]
     const groups = clusters(this.parts.map(partBox)).map(group => group.map(i => this.parts[i]!))
 
-    return new FurnitureSpace(groups.filter(group => group.some(p => p.y_mm <= bottom + CONTACT_TOLERANCE_MM)).flat())
+    return new FurnitureSpace(groups.filter(group => group.some(p => partBox(p).min[1] <= bottom + CONTACT_TOLERANCE_MM)).flat())
   }
 
   /** Whether a side stands at this X, by its left or its right face. */
   hasSideAt(face: 'min' | 'max', x: number): boolean {
-    return this.parts.map(partBox).some(box => thicknessAxis(box) === 0 && Math.abs(box[face][0] - x) <= CONTACT_TOLERANCE_MM)
+    return this.parts.some(p => facingAxis(p) === 0 && Math.abs(partBox(p)[face][0] - x) <= CONTACT_TOLERANCE_MM)
   }
 
   /** Whether a horizontal panel already closes the bottom. */
   get hasBase(): boolean {
-    return this.parts.some(p => p.role !== 'door' && thicknessAxis(partBox(p)) === 1 && p.y_mm < this.outline.min[1] + EDGE_ON_MM)
+    return this.parts.some(p => p.role !== 'door' && facingAxis(p) === 1 && p.y_mm < this.outline.min[1] + EDGE_ON_MM)
   }
 
   /**
@@ -98,7 +98,7 @@ export class FurnitureSpace {
   get gap(): Box {
     const { min, max } = this.opening
     const taken = this.parts
-      .filter(p => p.role !== 'door' && (DRAWER_ROLES.includes(p.role) || thicknessAxis(partBox(p)) === 1))
+      .filter(p => p.role !== 'door' && (DRAWER_ROLES.includes(p.role) || facingAxis(p) === 1))
       .map(partBox)
       .filter(box => box.min[0] < max[0] && box.max[0] > min[0])
       .sort((a, b) => a.min[1] - b.min[1])
@@ -132,7 +132,7 @@ export class FurnitureSpace {
   /** The largest fixed panel that faces the front, for what is put on it. */
   facingPanel(least: number): FurniturePart | undefined {
     return this.parts
-      .filter(p => p.role === 'structure' && thicknessAxis(partBox(p)) === 2 && Math.min(p.width_mm, p.height_mm) >= least)
+      .filter(p => p.role === 'structure' && facingAxis(p) === 2 && Math.min(p.width_mm, p.height_mm) >= least)
       .sort((a, b) => b.width_mm * b.height_mm - a.width_mm * a.height_mm)[0]
   }
 
@@ -146,7 +146,7 @@ export class FurnitureSpace {
   }
 
   private structure(axis: 0 | 1): Box[] {
-    return this.parts.filter(p => p.role === 'structure').map(partBox).filter(box => thicknessAxis(box) === axis)
+    return this.parts.filter(p => p.role === 'structure' && facingAxis(p) === axis).map(partBox)
   }
 
   /** Between the outermost sides and in front of the back, at full height. */

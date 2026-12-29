@@ -1,6 +1,6 @@
-# Prego — API
+# Martello — API
 
-API JSON do Prego, feita com [Laravel for Rust](https://laravel.com/rust/docs) (`laravel-rust` 0.4, beta) e PostgreSQL.
+API JSON do Martello, feita com [Laravel for Rust](https://laravel.com/rust/docs) (`laravel-rust` 0.4, beta) e PostgreSQL.
 
 ## Rodando
 
@@ -18,7 +18,7 @@ laravel migrate:fresh --seed  # cria as tabelas + dados de exemplo
 laravel dev                   # http://127.0.0.1:8000 (recompila ao salvar)
 ```
 
-O seeder cria o usuário **`demo@prego.test`** com senha **`password`**, a empresa dele e uma marcenaria de exemplo. Empresas novas começam só com o catálogo compartilhado; o front pode chamar `POST /api/sample-data` para adicionar o mesmo exemplo à empresa atual.
+O seeder cria o usuário **`demo@martello.test`** com senha **`password`**, a empresa dele e uma marcenaria de exemplo. Empresas novas começam só com o catálogo compartilhado; o front pode chamar `POST /api/sample-data` para adicionar o mesmo exemplo à empresa atual.
 
 Quem edita o catálogo compartilhado é um administrador: `laravel user:admin <e-mail>` (`--revoke` desfaz).
 
@@ -37,9 +37,25 @@ A API é stateless e usa **token Bearer** (o front roda em outra origem, então 
 
 Os tokens ficam na tabela `api_tokens` apenas como **hash SHA-256** (o texto puro só aparece na resposta do login/cadastro). O guard está em `src/http/guards.rs`. Login e cadastro têm limite de 10 requisições por minuto por IP. Um login com e-mail inexistente leva o mesmo tempo que uma senha errada, para não revelar quais e-mails estão cadastrados.
 
+**Senha esquecida:** `POST /api/auth/password-resets` (`email`) manda um link que vale 60 minutos e uma vez, e responde `204` exista ou não a conta. `PUT` na mesma rota (`token`, `email`, `password`, `password_confirmation`) troca a senha e encerra todos os logins; as conexões MCP continuam.
+
+## E-mails
+
+As mensagens estão em `src/mail.rs` e os textos em `resources/views/mail/`. Vão para a fila, então precisam do worker (`laravel dev` já o inicia; em produção, o `docker-entrypoint.sh`).
+
+| Variável | Para quê |
+| --- | --- |
+| `MAIL_MAILER` | `resend` envia; `log` (padrão) só escreve no log |
+| `RESEND_API_KEY` | Chave do Resend |
+| `MAIL_FROM_ADDRESS` | Remetente, de um domínio verificado no Resend |
+| `CONTACT_ADDRESS` | Quem recebe as mensagens do site |
+| `FRONT_URL` | Endereço do front, para os links. Sem ele, vale o `APP_URL` |
+
+`laravel mail:test <e-mail>` envia na hora, sem fila, e mostra o erro.
+
 ## Endpoints
 
-Tudo fica sob `/api` e responde JSON. Validação falha com `422 { message, errors }`. Só as rotas `/api/auth/register`, `/api/auth/login`, `GET /api/textures/{image}` e `GET /api/model-files/{file}` são públicas.
+Tudo fica sob `/api` e responde JSON. Validação falha com `422 { message, errors }`. Só as rotas `/api/auth/register`, `/api/auth/login`, `/api/auth/password-resets`, `/api/mail`, `/api/contact-messages`, `GET /api/textures/{image}` e `GET /api/model-files/{file}` são públicas.
 
 Tudo pertence a uma **empresa** (`tenant`), e todas as pessoas dela veem e mudam os mesmos registros: as listas trazem só o que é da empresa atual, o `tenant_id` vem sempre de quem pede (nunca do corpo) e um registro de outra responde `404`, como se não existisse. Peças, acessórios e modelos só aceitam materiais da empresa, e as plantas só aceitam móveis dela (`422` no campo).
 
@@ -49,10 +65,13 @@ Tudo pertence a uma **empresa** (`tenant`), e todas as pessoas dela veem e mudam
 | `POST` | `/api/auth/login` | Devolve o mesmo |
 | `GET` | `/api/auth/me` | `{ user, tenants, invitations }` do token |
 | `POST` | `/api/auth/logout` | Revoga o token atual (`204`) |
+| `POST` `PUT` | `/api/auth/password-resets` | Pede o link para trocar a senha · troca (`204`) |
+| `POST` | `/api/contact-messages` | O formulário de contato do site (`204`); `503` sem `CONTACT_ADDRESS` ou sem envio de e-mails; até 10 por hora por IP |
+| `GET` | `/api/mail` | `{ configured }`: se os e-mails saem de verdade |
 | `POST` | `/api/tenants` | Abre outra empresa, com quem pede como responsável |
 | `GET` `PUT` `DELETE` | `/api/tenant` | A empresa atual: mostra, renomeia, fecha (`409` enquanto tiver móveis, plantas ou materiais) |
 | `GET` · `PUT` `DELETE` | `/api/tenant/memberships` · `/{id}` | Pessoas: lista, muda o papel, tira (ou sai). O último responsável não sai (`409`) |
-| `GET` `POST` · `DELETE` | `/api/tenant/invitations` · `/{id}` | Convites por e-mail (só responsáveis). Nenhuma mensagem é enviada |
+| `GET` `POST` · `DELETE` | `/api/tenant/invitations` · `/{id}` | Convites por e-mail (só responsáveis). A pessoa recebe um e-mail com o link; até 30 convites por hora |
 | `PUT` `DELETE` | `/api/received-invitations/{id}` | Aceita ou recusa um convite recebido |
 | `GET` | `/api/materials?kind=sheet` | Lista materiais (filtro opcional por tipo) |
 | `POST` | `/api/materials` | Cadastra material |
@@ -98,6 +117,7 @@ Tudo pertence a uma **empresa** (`tenant`), e todas as pessoas dela veem e mudam
 - **Material** (`materials`): `kind` = `sheet` (chapa), `lumber` (madeira maciça), `tube` (metalon/tubo quadrado, retangular ou redondo), `profile` (cantoneira, barra chata, perfil U), `hardware` (ferragem), `finish` (acabamento), `other`; `unit` = `sheet`, `piece`, `meter`, `square_meter`, `liter`, `unit`. `length_mm` / `width_mm` / `thickness_mm` descrevem **uma peça do estoque** (ex.: chapa 2750×1830×15). `family` (obrigatória em `sheet`, `lumber`, `tube` e `profile`) = `mdf`, `mdp`, `plywood`, `osb`, `solid_wood`, `steel`, `stainless_steel`, `aluminum`, `glass`, `other`. Em `tube`/`profile`, `length_mm` é o comprimento da barra (ex.: 6000), `width_mm` a largura (ou o diâmetro) da seção, `section_height_mm` a altura da seção (`null` = igual à largura) e `thickness_mm` a parede; `section` (`square`, `rectangular`, `round`, `angle`, `flat`, `channel`) é obrigatória nesses dois tipos e proibida nos demais. `edge_band_mm` (0,1–5, só em `sheet` e `lumber`) é a espessura da fita de borda e `edge_band_material_id` a fita que entra no orçamento (um material `finish` da empresa). Ferragens (`hardware`) têm `hardware_kind` (`screw`, `bolt`, `nut`, `nail`, `rivet`, `dowel`, `minifix`, `pin`, `hinge`, `slide`, `bracket`, `wall_anchor`, `stay`, `weld`, `handle`, `other`), `diameter_mm`, `capacity_kg` e `pack_quantity` (quantas vêm pelo preço: 100 no cento, 2 no par). Nada é deduzido do nome.
 - **Móvel** (`furniture`): `parts` é uma lista de caixas (`width/height/depth_mm` nos eixos X/Y/Z, posicionadas pelo canto mínimo `x/y/z_mm`; a frente do móvel aponta para +Z), cada uma com uma função (`role`: `structure`, `shelf`, `adjustable_shelf`, `back`, `door`, `drawer_front`, `drawer`; padrão `structure`), `module` (`{ uid, name }` do módulo de onde veio, ou `null`) e `banded_edges`, as bordas com fita (até 4 de `left`, `right`, `top`, `bottom`, `back`, `front`; as medidas da peça já incluem a fita). `accessories` são itens sem geometria (`material_id` + `quantity`). `mounting` (`floor`, `wall`, `floor_wall`; padrão `floor`) e `load_profile` (`light`, `medium`, `heavy`; padrão `medium`) alimentam a análise estrutural do front.
 - **Corte** (`parts[].cuts`, até 6): `{ end, long_side, angle_deg }`, com `angle_deg` de 1 a 80 graus a partir do corte reto.
+- **Giro** (`parts[].rotation`): `{ x_deg, y_deg, z_deg }`, de -180 a 180 (padrão 0), em torno dos eixos do móvel, primeiro X, depois Y, depois Z, pelo centro da caixa da peça. Medidas, posição, `cuts`, `banded_edges` e `fasteners` são os da peça antes de girar. Para giros de 90°, troque as medidas de eixo.
 - **Fixação manual** (`parts[].fasteners`, até 100): um ponto numa face da peça, com tipo, diâmetro e comprimento (`null` = o front decide).
 - **Modelo 3D** (`scene_models`) e onde ele aparece: `furniture.decorations` (até 100) e `houses.objects` (até 500), com `model_id` da empresa, posição (centro da base), giro e medidas. Só visual.
 - **Fixação** (`furniture.fastening`): `{ wood_method, metal_method, screw_spacing_mm, edge_distance_mm, nail_spacing_mm }` — `wood_method` = `screws` | `minifix` | `dowels`, `metal_method` = `weld` | `bolts`, espaçamentos de 50–1000, 10–200 e 30–500 mm. Campos ausentes assumem `screws`, `weld`, `150`, `40`, `100`, e a resposta sempre traz os cinco.
@@ -154,12 +174,12 @@ As fotos enviadas para textura ficam no storage e não são apagadas quando o ma
 
 ## MCP
 
-`POST /api/mcp` é um servidor [MCP](https://modelcontextprotocol.io) (Streamable HTTP) com as ações do Prego. Usa o mesmo token Bearer da API, e o cliente só vê os dados da empresa em que a conexão foi criada.
+`POST /api/mcp` é um servidor [MCP](https://modelcontextprotocol.io) (Streamable HTTP) com as ações do Martello. Usa o mesmo token Bearer da API, e o cliente só vê os dados da empresa em que a conexão foi criada.
 
-O jeito mais fácil de conectar é a tela **Conectar via MCP** (`/mcp`) do front: ela gera o token e mostra a configuração pronta para Claude Code, Cursor, VS Code e outros. Os tokens não têm prazo; a mesma tela os revoga. Pelo terminal:
+O jeito mais fácil de conectar é a seção **Conectar via MCP** das Configurações do front (`/configuracoes/mcp`): ela gera o token e mostra a configuração pronta para Claude Code, Cursor, VS Code e outros. Os tokens não têm prazo; a mesma seção os revoga. Pelo terminal:
 
 ```bash
-claude mcp add --scope user --transport http prego http://127.0.0.1:8000/api/mcp --header "Authorization: Bearer <token>"
+claude mcp add --scope user --transport http martello http://127.0.0.1:8000/api/mcp --header "Authorization: Bearer <token>"
 ```
 
 **Expor um handler** é anotar com `#[mcp::tool]`. O comentário de documentação vira a descrição que o modelo lê:
@@ -197,7 +217,7 @@ src/
   http/middleware/        # identify_member (de que empresa é o pedido) e admins_only
   http/handlers/          # um módulo por recurso (index/store/show/update/destroy); shared/ é o catálogo de todos
   http/contract/          # o que o front leva daqui (front:contract)
-  console/                # front:contract e user:admin
+  console/                # front:contract, user:admin e mail:test
   models/                 # um arquivo por model, com seus enums; tenant.rs (Tenant, Membership, Member, Invitation) e catalog.rs (compartilhado × da empresa)
   services/carpentry/     # receitas, fórmulas, kit de materiais e a montagem de módulos e peças
   services/material_import/ # importação: páginas, documentos, planilhas e o agente que acha os materiais

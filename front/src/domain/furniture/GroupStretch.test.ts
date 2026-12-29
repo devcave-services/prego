@@ -1,4 +1,5 @@
 import type { FurniturePart } from '@/types'
+import { NO_ROTATION } from '@/engine/rotation'
 import { describe, expect, it } from 'vitest'
 import { materialsSeed, MDF_WHITE_15 } from '@/test/fixtures/materials'
 import { rotatedTogether } from './geometry'
@@ -7,7 +8,7 @@ import { GroupStretch } from './GroupStretch'
 const materials = new Map(materialsSeed.map(m => [m.id, m]))
 
 function part(uid: string, size: [number, number, number], at: [number, number, number]): FurniturePart {
-  return { uid, name: uid, role: 'structure', material_id: MDF_WHITE_15, width_mm: size[0], height_mm: size[1], depth_mm: size[2], x_mm: at[0], y_mm: at[1], z_mm: at[2], banded_edges: [], cuts: [], fasteners: [], module: null }
+  return { uid, name: uid, role: 'structure', material_id: MDF_WHITE_15, width_mm: size[0], height_mm: size[1], depth_mm: size[2], x_mm: at[0], y_mm: at[1], z_mm: at[2], rotation: NO_ROTATION, banded_edges: [], cuts: [], fasteners: [], module: null }
 }
 
 /** x and width of each part. */
