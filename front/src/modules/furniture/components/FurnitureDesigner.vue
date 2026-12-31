@@ -35,7 +35,7 @@ useDesignerShortcuts(designer)
     id="furniture"
     :ref="handle => { designer.view.layout.value = handle as LayoutHandle | null }"
     :left-size="288"
-    shortcuts="1–4 vistas · G mover · E girar · S esticar · P fixar · R 90° · T testar · Ctrl+clique várias · Ctrl+C/V copiar e colar · Ctrl+D clonar"
+    shortcuts="1–4 vistas · G mover · E girar · S esticar · P fixar · R 90° · T testar · A avisos · Ctrl+clique várias · Ctrl+C/V copiar e colar · Ctrl+Shift+V no mesmo lugar · Ctrl+D clonar"
   >
     <template #header>
       <DesignerHeader />

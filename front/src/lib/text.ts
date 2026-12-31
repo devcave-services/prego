@@ -10,3 +10,8 @@ export function matches(text: string, query: string): boolean {
 
   return words.every(word => plain.includes(word))
 }
+
+/** The text as part of a file name; empty when it has no letter or number. */
+export function slug(text: string): string {
+  return normalize(text).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}

@@ -1,16 +1,15 @@
 import type { FileResolver } from './glb'
+import type { Bytes } from '@/lib/zip'
 import * as THREE from 'three'
+import { MAX_BYTES, unzip } from '@/lib/zip'
 import { disposeObject } from '../dispose'
 import { isGlb, packGltf } from './glb'
-
-type Bytes = Uint8Array<ArrayBuffer>
 
 /** Formats that hold a model; the others only come along (textures, .bin, .mtl). */
 export const MODEL_EXTENSIONS = ['glb', 'gltf', 'obj', 'fbx', 'stl'] as const
 type ModelExtension = typeof MODEL_EXTENSIONS[number]
 
 export const ACCEPTED_FILES = ['.zip', ...MODEL_EXTENSIONS.map(e => `.${e}`), '.bin', '.mtl', 'image/*'].join(',')
-const MAX_BYTES = 400 * 1024 * 1024
 
 /** A model as one GLB, and what its format says about it. */
 export interface ConvertedModel {
@@ -206,30 +205,6 @@ function standardize(root: THREE.Object3D) {
     if (object instanceof THREE.Mesh)
       object.material = Array.isArray(object.material) ? object.material.map(convert) : convert(object.material)
   })
-}
-
-async function unzip(bytes: Bytes): Promise<Array<[string, Bytes]>> {
-  const { unzipSync } = await import('three/addons/libs/fflate.module.js')
-  let total = 0
-  let entries: Record<string, Uint8Array>
-  try {
-    entries = unzipSync(bytes, {
-      // A small ZIP can unpack into something enormous...
-      filter: (entry: { name: string, originalSize: number }) => {
-        if (entry.name.endsWith('/') || entry.name.startsWith('__MACOSX/'))
-          return false
-        total += entry.originalSize
-        if (total > MAX_BYTES)
-          throw new Error('grande')
-        return true
-      },
-    })
-  }
-  catch {
-    throw new Error(total > MAX_BYTES ? 'O ZIP tem mais de 400 MB descompactado.' : 'Não foi possível abrir o ZIP.')
-  }
-
-  return Object.entries(entries).map(([path, content]) => [path, new Uint8Array(content)])
 }
 
 export function extensionOf(path: string): string {

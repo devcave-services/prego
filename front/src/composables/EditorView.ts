@@ -1,4 +1,5 @@
 import type { Ref } from 'vue'
+import { useStorage } from '@vueuse/core'
 import { computed, ref, shallowRef } from 'vue'
 
 type Side = 'left' | 'right'
@@ -19,6 +20,8 @@ export interface MenuHandle {
 export class EditorView<Tab extends string, Dialog extends string> {
   readonly inspectorTab: Ref<Tab>
   readonly layout = shallowRef<LayoutHandle | null>(null)
+  /** Whether the 3D view paints what has a problem red or amber. Remembered, and the header still counts them without it. */
+  readonly problems = useStorage('designeron:problems', true)
 
   private readonly dialog = shallowRef<Dialog | null>(null)
 

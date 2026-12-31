@@ -10,7 +10,7 @@ import MotionPanel from './MotionPanel.vue'
 /** The 3D view of the designer, with the panel that opens doors and drawers over it. */
 const designer = useDesigner()
 const { draft, doc, objects, view, selection, analysis, parts, motion } = designer
-const { fasteners, dimensions, xray, magnet, gizmo } = view
+const { fasteners, dimensions, xray, problems, magnet, gizmo } = view
 const { uids: selectedUids } = selection.parts
 const { objectUid, highlighted } = selection
 const { report, levels, markers, fixingDesigner } = analysis
@@ -33,6 +33,7 @@ function replaceParts(changed: FurniturePart[]) {
     v-model:fasteners="fasteners"
     v-model:dimensions="dimensions"
     v-model:xray="xray"
+    v-model:problems="problems"
     v-model:magnet="magnet"
     v-model:testing="testing"
     v-model:gizmo="gizmo"

@@ -11,7 +11,7 @@ const GIZMOS: Record<string, DesignerGizmo> = { g: 'move', e: 'rotate', s: 'resi
 /** The keyboard of the designer. */
 export function useDesignerShortcuts(designer: Designer): void {
   const { editor: { history }, view, selection, motion, parts, models } = designer
-  const toggles: Record<string, Ref<boolean>> = { f: view.fasteners, c: view.dimensions, x: view.xray, m: view.magnet, t: motion.active }
+  const toggles: Record<string, Ref<boolean>> = { f: view.fasteners, c: view.dimensions, x: view.xray, a: view.problems, m: view.magnet, t: motion.active }
 
   const ctrl: Record<string, Shortcut> = {
     z: event => (event.shiftKey ? history.redo() : history.undo()),
@@ -19,7 +19,7 @@ export function useDesignerShortcuts(designer: Designer): void {
     a: () => selection.parts.set(designer.doc.value.parts.map(p => p.uid)),
     c: () => canCopy() && parts.copy(),
     x: () => canCopy() && parts.cut(),
-    v: () => partClipboard.count.value > 0 && !motion.active.value && parts.paste(),
+    v: event => partClipboard.count.value > 0 && !motion.active.value && (event.shiftKey ? parts.pasteInPlace() : parts.paste()),
     d: () => (selection.object.value ? models.duplicate() : parts.duplicate()),
     s: () => void designer.save(),
   }

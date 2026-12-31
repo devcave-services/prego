@@ -1,13 +1,21 @@
 <script setup lang="ts">
-import { Box, Camera, ClipboardList, PackagePlus, Settings2 } from '@lucide/vue'
+import { Box, Camera, ClipboardList, FileDown, PackagePlus, Settings2 } from '@lucide/vue'
 import EditorHeader from '@/components/editor/EditorHeader.vue'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { useAttempt } from '@/composables/useAttempt'
 import { useDesigner } from '@/modules/furniture/designer/Designer'
+import { exportFurniture } from '@/modules/furniture/furnitureTransfer'
 
 /** The bar on top of the designer: name, undo, problems, cost, saving and the "more" menu. */
 const designer = useDesigner()
-const { draft, subject, view, catalog, editor, analysis: { problems, estimate } } = designer
+const { draft, doc, subject, view, catalog, editor, analysis: { problems, estimate } } = designer
 const { layout } = view
+const { attempt } = useAttempt()
+
+/** As it is on the screen, saved or not. */
+function exportDraft() {
+  void attempt('Não foi possível exportar.', () => exportFurniture([doc.value.toInput()], draft.value.name))
+}
 </script>
 
 <template>
@@ -35,6 +43,9 @@ const { layout } = view
     </DropdownMenuItem>
     <DropdownMenuItem v-if="!subject.isModule" :disabled="!draft.parts.length" data-testid="open-save-module" @select="catalog.askModule(null)">
       <PackagePlus /> Salvar como módulo…
+    </DropdownMenuItem>
+    <DropdownMenuItem v-if="!subject.isModule" :disabled="!draft.parts.length" data-testid="export-furniture" @select="exportDraft">
+      <FileDown /> Exportar móvel
     </DropdownMenuItem>
     <DropdownMenuItem data-testid="manage-pieces" @select="catalog.openManager()">
       <Settings2 /> Gerenciar peças…

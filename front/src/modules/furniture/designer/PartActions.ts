@@ -29,7 +29,7 @@ export class PartActions {
   copy(): void {
     const count = partClipboard.copy(this.doc.value, this.selection.uids)
     if (count)
-      toast.info(count === 1 ? 'Peça copiada.' : `${count} peças copiadas.`, { description: 'Ctrl+V cola aqui ou em outro móvel.' })
+      toast.info(count === 1 ? 'Peça copiada.' : `${count} peças copiadas.`, { description: 'Ctrl+V cola aqui ou em outro móvel; Ctrl+Shift+V, no mesmo lugar.' })
   }
 
   cut(): void {
@@ -39,6 +39,13 @@ export class PartActions {
 
   paste(): void {
     this.selectNew(partClipboard.paste(this.doc.value))
+  }
+
+  /** On top of the original, which hides that anything was pasted. */
+  pasteInPlace(): void {
+    const { length } = this.selectNew(partClipboard.paste(this.doc.value, { inPlace: true }))
+    if (length)
+      toast.info(length === 1 ? 'Peça colada no mesmo lugar.' : `${length} peças coladas no mesmo lugar.`, { description: 'A cópia está selecionada, por cima da original.' })
   }
 
   remove(): void {
@@ -171,7 +178,9 @@ export class PartActions {
     })
   }
 
-  private selectNew(parts: FurniturePart[]): void {
+  private selectNew(parts: FurniturePart[]): FurniturePart[] {
     this.selection.selectAll(parts.map(p => p.uid))
+
+    return parts
   }
 }

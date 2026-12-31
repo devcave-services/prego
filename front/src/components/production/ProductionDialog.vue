@@ -15,7 +15,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useMoney } from '@/composables/useMoney'
 import { ProductionCsv } from '@/domain/production'
 import { formatDims, formatNumber } from '@/lib/format'
-import { normalize } from '@/lib/text'
+import { saveFile } from '@/lib/saveFile'
+import { slug } from '@/lib/text'
 
 /**
  * "BOM e plano de corte" of one furniture or of several built together: the
@@ -64,12 +65,7 @@ function csv(): ProductionCsv {
 function download(kind: 'lista-de-materiais' | 'plano-de-corte') {
   const text = kind === 'lista-de-materiais' ? csv().billOfMaterials() : csv().cutPlan()
   // The byte order mark makes Excel read the accents as UTF-8.
-  const url = URL.createObjectURL(new Blob([`\uFEFF${text}`], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `${slug(props.name) || 'movel'}-${kind}.csv`
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  saveFile(new Blob([`\uFEFF${text}`], { type: 'text/csv;charset=utf-8' }), `${slug(props.name) || 'movel'}-${kind}.csv`)
 }
 
 async function print() {
@@ -88,10 +84,6 @@ useEventListener(window, 'afterprint', () => {
 function selectPart(uid: string) {
   open.value = false
   emit('selectPart', uid)
-}
-
-function slug(text: string): string {
-  return normalize(text).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
 </script>
 

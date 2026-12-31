@@ -6,7 +6,7 @@ import type { FurnitureSimulation } from '@/physics/simulation'
 import type { FaceHandle } from '@/three/ResizeHandles'
 import type { CameraView, DesignerGizmo } from '@/modules/furniture/designer/DesignerView'
 import type { FurniturePart, Material, Mounting, PartFastener, SceneObject } from '@/types'
-import { Bolt, Crosshair, Focus, Magnet, Move, Pencil, Play, RotateCw, Ruler, Scaling, ScanEye } from '@lucide/vue'
+import { Bolt, Crosshair, Focus, Magnet, Move, Pencil, Play, RotateCw, Ruler, Scaling, ScanEye, TriangleAlert } from '@lucide/vue'
 import * as THREE from 'three'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
@@ -89,6 +89,8 @@ const emit = defineEmits<{
 const showFasteners = defineModel<boolean>('fasteners', { default: true })
 const showDimensions = defineModel<boolean>('dimensions', { default: true })
 const xray = defineModel<boolean>('xray', { default: false })
+/** Parts with problems painted red or amber; without it, every part in its own colours. */
+const problems = defineModel<boolean>('problems', { default: true })
 const magnet = defineModel<boolean>('magnet', { default: true })
 const testing = defineModel<boolean>('testing', { default: false })
 const gizmo = defineModel<DesignerGizmo>('gizmo', { default: 'move' })
@@ -264,7 +266,7 @@ transform.addEventListener('mouseUp', () => {
 function syncParts() {
   syncPartMeshes(partsGroup, props.parts, props.materials, {
     selectedUids: props.selectedUids,
-    levels: props.levels,
+    levels: problems.value ? props.levels : undefined,
     xray: xray.value,
   })
   if (!props.simulation) {
@@ -413,7 +415,7 @@ function placeLoad(at: Vec3 | null) {
 watch(() => [props.parts, props.materials, props.selectedUids, props.levels, xray.value, props.transforms, testing.value, props.simulation], syncParts, { deep: true, immediate: true })
 watch(() => [props.objects, props.selectedObjectUid, models.revision.value, testing.value], syncObjects, { deep: true, immediate: true })
 watch(() => props.rails, syncRails, { immediate: true })
-watch([gizmo, magnet], syncParts)
+watch([gizmo, magnet, problems], syncParts)
 watch(() => [props.markers, props.highlighted, showFasteners.value, testing.value], syncMarkers, { immediate: true })
 watch(boundsKey, syncFrame, { immediate: true })
 watch(() => [props.loadAt, testing.value, props.simulation, props.loadKg], () => {
@@ -728,6 +730,7 @@ const toggles = computed(() => [
   { model: showFasteners, icon: Bolt, label: 'Fixações', shortcut: 'F', editOnly: true },
   { model: showDimensions, icon: Ruler, label: 'Cotas', shortcut: 'C', editOnly: true },
   { model: xray, icon: ScanEye, label: 'Raio-X', shortcut: 'X', editOnly: false },
+  { model: problems, icon: TriangleAlert, label: 'Avisos (peças com problema coloridas)', shortcut: 'A', editOnly: false },
   { model: magnet, icon: Magnet, label: 'Ímã (encaixa nas faces)', shortcut: 'M', editOnly: true },
 ].filter(t => !testing.value || !t.editOnly))
 </script>

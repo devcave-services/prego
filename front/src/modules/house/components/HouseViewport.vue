@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { HouseTarget } from '@/modules/house/editor/HouseSelection'
 import type { ViewportHandle } from '@/modules/house/editor/HouseView'
+import type { ProblemLevel } from '@/lib/problems'
 import type { HouseLight } from '@/types'
-import { Box, BrickWall, Focus, Lightbulb, Magnet, Map as MapIcon, Move, RotateCw, Scaling } from '@lucide/vue'
+import { Box, BrickWall, Focus, Lightbulb, Magnet, Map as MapIcon, Move, RotateCw, Scaling, TriangleAlert } from '@lucide/vue'
 import * as THREE from 'three'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -27,13 +28,16 @@ import BuildToolbar from './BuildToolbar.vue'
 /** The plan in 3D or from above: picks, drags and builds on it, and shows what the session says. */
 const house = useHouseSession()
 const { draft, doc, plan, view, selection, placements, building: construction, lights, report: { analysis } } = house
-const { mode, gizmo, magnet, fullWalls, lit, tool, wallHeight } = view
+const { mode, gizmo, magnet, fullWalls, lit, problems, tool, wallHeight } = view
 const { target } = selection
 const catalog = useFurnitureStore()
 const materials = useMaterialsStore()
 
 /** The selected thing's uid, when it's of this kind. */
 const chosen = (kind: HouseTarget['kind']) => target.value?.kind === kind ? target.value.uid : null
+
+/** What is painted red or amber: nothing with the warnings off, for furniture to show its own colours. */
+const marked = computed(() => problems.value ? analysis.value : { levels: new Map<string, ProblemLevel>(), blockedOpenings: new Set<string>() })
 
 const container = ref<HTMLElement | null>(null)
 const viewport = useThreeViewport(container)
@@ -167,7 +171,7 @@ function rebuildRooms() {
     selectedRoomUid: chosen('room'),
     selectedOpeningUid: chosen('opening'),
     selectedWallUid: chosen('wall'),
-    blockedOpenings: analysis.value.blockedOpenings,
+    blockedOpenings: marked.value.blockedOpenings,
   }))
 }
 
@@ -199,7 +203,7 @@ function syncPlacements() {
 
     group.position.set(mm(item.placement.x_mm), mm(item.bottom), mm(item.placement.z_mm))
     group.rotation.set(0, degToRad(item.placement.rotation_deg), 0)
-    setHighlighted(group, item.uid === selectedUid, analysis.value.levels.get(item.uid) ?? null)
+    setHighlighted(group, item.uid === selectedUid, marked.value.levels.get(item.uid) ?? null)
   }
 
   for (const stale of existing.values()) {
@@ -216,7 +220,7 @@ const roomsKey = computed(() => JSON.stringify([
   draft.value.rooms,
   draft.value.walls,
   target.value && ['room', 'opening', 'wall'].includes(target.value.kind) ? target.value : null,
-  [...analysis.value.blockedOpenings].sort(),
+  [...marked.value.blockedOpenings].sort(),
   mode.value,
   fullWalls.value,
 ]))
@@ -224,7 +228,7 @@ watch(roomsKey, () => {
   rebuildRooms()
   refreshShadows(sourcesGroup.children)
 }, { immediate: true })
-watch(() => [plan.value, catalog.byId, materials.byId, target.value, analysis.value.levels, tool.value, modelLibrary.revision.value], syncPlacements, { immediate: true })
+watch(() => [plan.value, catalog.byId, materials.byId, target.value, marked.value.levels, tool.value, modelLibrary.revision.value], syncPlacements, { immediate: true })
 watch(() => [draft.value.objects, target.value, tool.value, mode.value, modelLibrary.revision.value], syncObjects, { deep: true, immediate: true })
 watch(gizmo, attachGizmo)
 watch(() => JSON.stringify([draft.value.lights.map(light => [light, ceilingOver(light)]), chosen('light'), lit.value, mode.value, tool.value]), syncLights, { immediate: true })
@@ -351,6 +355,9 @@ onBeforeUnmount(() => {
       </ToolButton>
       <ToolButton :icon="Lightbulb" label="Ver com as luzes acesas" shortcut="N" :pressed="lit" :disabled="mode === '2d'" :class="{ 'text-amber-500': lit }" data-testid="lit" @click="lit = !lit">
         Noite: só as luminárias iluminam
+      </ToolButton>
+      <ToolButton :icon="TriangleAlert" label="Avisos" shortcut="A" :pressed="problems" data-testid="problems-toggle" @click="problems = !problems">
+        Avisos: colore os móveis e as aberturas com restrições
       </ToolButton>
       <ToolButton :icon="Focus" label="Enquadrar" shortcut="Home" @click="frame" />
     </ToolBar>

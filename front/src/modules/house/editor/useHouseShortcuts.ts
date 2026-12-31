@@ -47,6 +47,7 @@ export function useHouseShortcuts(house: HouseSession): void {
       'g': () => { view.gizmo.value = 'move' },
       'w': () => { view.fullWalls.value = !view.fullWalls.value },
       'n': () => { view.lit.value = !view.lit.value },
+      'a': () => { view.problems.value = !view.problems.value },
       'm': () => { view.magnet.value = !view.magnet.value },
       '1': () => { view.mode.value = '3d' },
       '2': () => { view.mode.value = '2d' },

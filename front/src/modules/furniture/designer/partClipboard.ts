@@ -22,13 +22,15 @@ class PartClipboard {
     return clip.parts.length
   }
 
-  paste(doc: FurnitureDocument): FurniturePart[] {
+  /** Beside the last paste or, `inPlace`, exactly where the parts were copied from. */
+  paste(doc: FurnitureDocument, { inPlace = false } = {}): FurniturePart[] {
     if (!this.clip.value)
       return []
 
-    this.pastes += 1
+    if (!inPlace)
+      this.pastes += 1
 
-    return doc.pasteParts(this.clip.value, this.pastes * STEP_MM)
+    return doc.pasteParts(this.clip.value, inPlace ? 0 : this.pastes * STEP_MM)
   }
 }
 

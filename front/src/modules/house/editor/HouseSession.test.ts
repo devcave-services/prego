@@ -67,6 +67,13 @@ describe('the keyboard of the house editor', () => {
     expect(house.view.tool.value).toBe('select')
   })
 
+  it('puts the warning colours away and back', async () => {
+    await press('a')
+    expect(house.view.problems.value).toBe(false)
+    await press('a')
+    expect(house.view.problems.value).toBe(true)
+  })
+
   it('turns only in 3D and scales only imported models', async () => {
     await press('s')
     expect(house.view.gizmo.value).toBe('move')

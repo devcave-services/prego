@@ -17,6 +17,12 @@ export class TextureClient {
   }
 
   url(image: string): string {
-    return this.http.url(`/textures/${encodeURIComponent(image)}`)
+    return this.http.url(pathOf(image))
+  }
+
+  download(image: string): Promise<Uint8Array<ArrayBuffer>> {
+    return this.http.file(pathOf(image))
   }
 }
+
+const pathOf = (image: string) => `/textures/${encodeURIComponent(image)}`

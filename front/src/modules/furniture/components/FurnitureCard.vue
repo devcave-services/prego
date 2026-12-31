@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Copy, EllipsisVertical, Trash2, TriangleAlert } from '@lucide/vue'
+import { Copy, EllipsisVertical, FileDown, Trash2, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 import type { Furniture } from '@/types'
 import { Badge } from '@/components/ui/badge'
@@ -18,6 +18,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   duplicate: []
+  export: []
   remove: []
 }>()
 
@@ -66,6 +67,9 @@ const thumbnail = computed(() => furnitureThumbnail(props.furniture, materials.b
       <DropdownMenuContent align="end">
         <DropdownMenuItem @select="emit('duplicate')">
           <Copy /> Duplicar
+        </DropdownMenuItem>
+        <DropdownMenuItem data-testid="export-furniture" @select="emit('export')">
+          <FileDown /> Exportar
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" @select="emit('remove')">
           <Trash2 /> Excluir

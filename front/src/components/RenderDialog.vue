@@ -12,6 +12,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { saveFile } from '@/lib/saveFile'
+import { slug } from '@/lib/text'
 import { SceneRenderer } from '@/three/render/SceneRenderer'
 
 /** Pictures of a furniture or a house: pick the light, the floor and the angle, let it refine, and save it. */
@@ -137,11 +139,7 @@ async function save() {
     toast.error('Não foi possível gerar a imagem.')
     return
   }
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = `${props.name.trim().replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase() || 'render'}.png`
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
+  saveFile(blob, `${slug(props.name) || 'render'}.png`)
 }
 </script>
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Armchair, Bot, Plus, Sparkles } from '@lucide/vue'
+import { ArrowDownUp, Armchair, Bot, FileDown, FileUp, Plus, Sparkles } from '@lucide/vue'
+import type { FurnitureImport } from '@/modules/furniture/FurnitureImport'
 import type { Furniture, FurnitureInput } from '@/types'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -10,7 +11,11 @@ import PageHeader from '@/components/PageHeader.vue'
 import AssistantRequestDialog from '@/modules/furniture/components/AssistantRequestDialog.vue'
 import FurnitureCard from '@/modules/furniture/components/FurnitureCard.vue'
 import GenerateFurnitureDialog from '@/modules/furniture/components/GenerateFurnitureDialog.vue'
+import ImportFurnitureDialog from '@/modules/furniture/components/ImportFurnitureDialog.vue'
+import { FURNITURE_EXTENSION } from '@/modules/furniture/FurnitureFile'
+import { exportFurniture, openFurnitureFile } from '@/modules/furniture/furnitureTransfer'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useAttempt } from '@/composables/useAttempt'
 import { useLoader } from '@/composables/useLoader'
 import { blankFurniture, FurnitureDocument, toFurnitureInput } from '@/domain/furniture'
@@ -53,6 +58,28 @@ function duplicate(item: Furniture) {
   })
 }
 
+function exportToFile(items: Furniture[], name: string) {
+  void attempt('Não foi possível exportar.', () => exportFurniture(items, name))
+}
+
+const filePicker = ref<HTMLInputElement | null>(null)
+const incoming = shallowRef<FurnitureImport | null>(null)
+const importOpen = ref(false)
+
+function readFile() {
+  const picker = filePicker.value!
+  const [file] = picker.files ?? []
+  // So that picking the same file again counts as a change...
+  picker.value = ''
+  if (!file)
+    return
+
+  void attempt('Não foi possível abrir o arquivo.', async () => {
+    incoming.value = await openFurnitureFile(file)
+    importOpen.value = true
+  })
+}
+
 const deleting = ref<Furniture | null>(null)
 const deleteOpen = computed({
   get: () => deleting.value !== null,
@@ -87,6 +114,22 @@ async function confirmDelete() {
         <Button variant="outline" data-testid="create-with-assistant" @click="assistantOpen = true">
           <Bot /> Criar com assistente
         </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger as-child>
+            <Button variant="outline" :disabled="busy" data-testid="transfer-menu">
+              <ArrowDownUp /> Importar / exportar
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" class="w-60">
+            <DropdownMenuItem data-testid="import-furniture-file" @select="filePicker?.click()">
+              <FileUp /> Importar de um arquivo…
+            </DropdownMenuItem>
+            <DropdownMenuItem :disabled="!furniture.recent.length" data-testid="export-all" @select="exportToFile(furniture.recent, 'moveis')">
+              <FileDown /> Exportar todos os móveis
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <input ref="filePicker" type="file" :accept="`${FURNITURE_EXTENSION},.zip`" class="hidden" data-testid="furniture-file" @change="readFile">
         <Button @click="createBlank">
           <Plus /> Novo móvel
         </Button>
@@ -100,6 +143,7 @@ async function confirmDelete() {
         :key="item.id"
         :furniture="item"
         @duplicate="duplicate(item)"
+        @export="exportToFile([item], item.name)"
         @remove="deleting = item"
       />
     </div>
@@ -114,6 +158,7 @@ async function confirmDelete() {
     </LoadGate>
 
     <GenerateFurnitureDialog v-model:open="generateOpen" @generate="openDraft" />
+    <ImportFurnitureDialog v-if="incoming" v-model:open="importOpen" :incoming="incoming" />
     <AssistantRequestDialog v-model:open="assistantOpen" :creating="busy" @create="createWithAssistant" />
 
     <ConfirmDialog

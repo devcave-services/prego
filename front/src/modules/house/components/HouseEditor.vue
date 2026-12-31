@@ -28,7 +28,7 @@ useHouseShortcuts(session)
     id="house"
     :ref="handle => { session.view.layout.value = handle as LayoutHandle | null }"
     :right-size="352"
-    shortcuts="1/2 3D ou planta · C cômodo · P parede · O porta · J janela · L vão · I luz · N noite · X demolir · E girar · R 90° · M ímã · W paredes · Del remover · Ctrl+C/V copiar e colar"
+    shortcuts="1/2 3D ou planta · C cômodo · P parede · O porta · J janela · L vão · I luz · N noite · X demolir · E girar · R 90° · M ímã · A avisos · W paredes · Del remover · Ctrl+C/V copiar e colar"
   >
     <template #header>
       <HouseHeader />

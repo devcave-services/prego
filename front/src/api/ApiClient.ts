@@ -53,6 +53,15 @@ export class ApiClient {
     return this.request<T>('DELETE', path)
   }
 
+  /** One of the files the API keeps (a picture, a 3D model), as it is. */
+  async file(path: string): Promise<Uint8Array<ArrayBuffer>> {
+    const response = await this.send('GET', path, undefined, null)
+    if (!response.ok)
+      throw this.fail(response, null, null)
+
+    return new Uint8Array(await response.arrayBuffer())
+  }
+
   async request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
     const token = this.session.token.get()
     const response = await this.send(method, path, body, token)

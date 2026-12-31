@@ -28,6 +28,12 @@ export class SceneModelClient extends ResourceClient<SceneModel, SceneModelInput
   }
 
   fileUrl(file: string): string {
-    return this.api.url(`/model-files/${encodeURIComponent(file)}`)
+    return this.api.url(pathOf(file))
+  }
+
+  download(file: string): Promise<Uint8Array<ArrayBuffer>> {
+    return this.api.file(pathOf(file))
   }
 }
+
+const pathOf = (file: string) => `/model-files/${encodeURIComponent(file)}`

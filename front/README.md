@@ -96,7 +96,7 @@ O designer de móvel e a montagem da casa são a mesma tela com conteúdo difere
 | Peça | Cuida de |
 | --- | --- |
 | `DocumentEditor` | rascunho, desfazer/refazer, salvar, descartar, aviso ao sair; um arraste inteiro (`gesture`) é um passo só |
-| `EditorView` | vista, abas, diálogo aberto e painéis (`DesignerView` e `HouseView` acrescentam o que é de cada um) |
+| `EditorView` | vista, abas, diálogo aberto, painéis e se os avisos colorem o 3D (`problems`, guardado no navegador; os contadores do cabeçalho ficam) (`DesignerView` e `HouseView` acrescentam o que é de cada um) |
 | `ObjectActions` | inserir, mudar, clonar, girar e remover os modelos 3D importados |
 | `useShortcuts` | teclas simples e com `Ctrl`, caladas enquanto se digita |
 | `EditorLayout` · `EditorHeader` · `EditorTabs` · `ToolBar` / `ToolButton` · `EditorContextMenu` | a tela: painéis que mudam de largura, cabeçalho com o menu ⋮, abas, ferramentas e botão direito |
@@ -128,11 +128,12 @@ Abre em tela cheia, sem o menu lateral (`meta.layout: 'editor'` na rota). À esq
 | `1` `2` `3` `4` | Vista 3D, frente, lado, topo |
 | `G` · `E` · `S` | Mover · girar (anéis, de 15° em 15° com o ímã e de 1° em 1° sem ele) · esticar (setas nas faces) |
 | `R` / `Shift+R` | Girar a peça 90° em torno do eixo vertical / do eixo X |
-| `F` `C` `X` `M` | Liga/desliga fixações, cotas, raio-X e ímã (encaixa nas faces ao arrastar) |
+| `F` `C` `X` `A` `M` | Liga/desliga fixações, cotas, raio-X, avisos (peças com problema coloridas) e ímã (encaixa nas faces ao arrastar) |
 | `Home` | Enquadrar |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | Desfazer / refazer |
 | `Ctrl`/`Shift` + clique · `Ctrl+A` | Somar ou tirar uma peça da seleção · selecionar todas |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copiar, recortar e colar peças, também em outro móvel |
+| `Ctrl+Shift+V` | Colar exatamente onde a peça copiada estava, sem o deslocamento de 50 mm |
 | `Ctrl+D` · `Delete` · `Esc` | Clonar · excluir · tirar a seleção |
 | Botão direito numa peça | Menu com copiar, recortar, colar, clonar, girar nos 3 eixos, selecionar iguais, salvar como modelo e excluir |
 | Botão direito no vazio | Colar, selecionar tudo, enquadrar, BOM e renderizar |
@@ -140,7 +141,15 @@ Abre em tela cheia, sem o menu lateral (`meta.layout: 'editor'` na rota). À esq
 | `Ctrl+S` | Salvar |
 | `T` | Entrar/sair do modo Testar (`Esc` também sai) |
 
-Os painéis laterais mudam de largura arrastando a borda (com mínimo) e se escondem pela aba no meio da borda. O tamanho fica salvo no navegador, por editor (`components/editor/EditorLayout.vue`, usado também na planta). O menu **⋮**, no canto superior direito, reúne BOM e plano de corte, salvar como módulo, peças da paleta e os painéis. O **assistente** é o ícone flutuante no canto inferior direito do 3D (veja abaixo).
+Os painéis laterais mudam de largura arrastando a borda (com mínimo) e se escondem pela aba no meio da borda. O tamanho fica salvo no navegador, por editor (`components/editor/EditorLayout.vue`, usado também na planta). O menu **⋮**, no canto superior direito, reúne BOM e plano de corte, exportar, salvar como módulo, peças da paleta e os painéis. O **assistente** é o ícone flutuante no canto inferior direito do 3D (veja abaixo).
+
+### Exportar e importar
+
+Em `/moveis`, **Importar / exportar** lê um arquivo ou exporta todos os móveis; o menu de cada cartão e o **⋮** do designer exportam um só (no designer, como está na tela, salvo ou não).
+
+- O arquivo `.martellus` (`modules/furniture/FurnitureFile.ts`) é um ZIP com `moveis.json` (móveis, materiais, fitas de borda e modelos 3D que eles usam), as fotos dos materiais e os GLB. Serve para outra empresa ou outra instalação. O estoque não vai junto; o preço vai.
+- Na importação (`FurnitureImport.ts`), um material com o mesmo nome e as mesmas medidas é o da empresa, com o preço dela. Só o que falta é criado, e a tela mostra o quê antes de começar. Se parar no meio, **Importar** continua de onde parou.
+- Mudou o formato de um jeito que versões antigas não leem? Aumente `VERSION`: elas avisam em vez de importar errado.
 
 ### Várias peças de uma vez
 
@@ -295,7 +304,7 @@ Com o **ímã** ligado (`M`), o móvel arrastado não atravessa paredes e gruda 
 | `1` / `2` | 3D / planta |
 | `G` / `E` | Mover / girar (anel de 15° em 15°) |
 | `R` / `Shift+R` | Girar 90° / voltar 90° |
-| `M` · `W` · `Home` | Ímã · paredes inteiras · enquadrar |
+| `M` · `W` · `A` · `Home` | Ímã · paredes inteiras · avisos (móveis e aberturas com restrição coloridos) · enquadrar |
 | `Delete` · `Esc` | Remover móvel ou abertura · voltar / tirar a seleção |
 | `V` `C` `P` `O` `J` `L` `I` `X` | Selecionar · cômodo · parede · porta · janela · vão · luz · demolir |
 | `N` | Noite: só as luminárias iluminam |

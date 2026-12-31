@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PartAxis } from '@/domain/furniture'
-import { BookmarkPlus, Camera, ClipboardList, ClipboardPaste, Copy, CopyPlus, Focus, PackagePlus, RotateCw, Scissors, SquareDashedMousePointer, Trash2, TriangleRight, Ungroup } from '@lucide/vue'
+import { BookmarkPlus, Camera, ClipboardList, ClipboardPaste, Copy, CopyPlus, Focus, Layers2, PackagePlus, RotateCw, Scissors, SquareDashedMousePointer, Trash2, TriangleRight, Ungroup } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import EditorContextMenu from '@/components/editor/EditorContextMenu.vue'
 import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '@/components/ui/dropdown-menu'
@@ -39,6 +39,9 @@ defineExpose({ show: (x: number, y: number) => menu.value?.show(x, y) })
     </template>
     <DropdownMenuItem :disabled="!copied" data-testid="menu-paste" @select="parts.paste()">
       <ClipboardPaste /> {{ copied > 1 ? `Colar ${copied} peças` : 'Colar' }} <DropdownMenuShortcut>Ctrl+V</DropdownMenuShortcut>
+    </DropdownMenuItem>
+    <DropdownMenuItem :disabled="!copied" data-testid="menu-paste-in-place" @select="parts.pasteInPlace()">
+      <Layers2 /> Colar no lugar <DropdownMenuShortcut>Ctrl+Shift+V</DropdownMenuShortcut>
     </DropdownMenuItem>
     <template v-if="count">
       <DropdownMenuItem data-testid="menu-clone" @select="parts.duplicate()">
